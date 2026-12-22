@@ -811,6 +811,62 @@ $('#recs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(
 const shiftDay=n=>{const k=key(addD(pk(viewK()),n));if(k<=tK()){plink(4+n);setSel(k)}};$('#dPrev').addEventListener('click',()=>shiftDay(-1));$('#dNext').addEventListener('click',()=>shiftDay(1));$('#dayB').addEventListener('click',()=>setSel(tK()));
 function renderMetrics(){renderAge();renderDrivers();renderBank();renderLoad();renderMoves();renderWeight();renderCourt();renderRecs();const k=viewK();$('#dayB').textContent=k===tK()?'Today':fmtDate(k);$('#dNext').disabled=k===tK();$('#dNext').style.opacity=k===tK()?.35:1}
 
+/* ---------- the daily question: training today, and when ---------- */
+const TRX=/\b(gym|handball|training|practice|weights?|lift(ing)?|workout|cardio|run(ning)?|swim(ming)?|football|padel|cycling)\b/i,isTrain=e=>!!e.tr||TRX.test(e.title||'');
+/* same defaults as the server's reminders.js */
+const NDEF={on:{morn:1,ask:1,pre:1,post:1,water:1,prot:1,bed:1,eve:1,evt:1,win:1,week:1,age:1,load:1,stale:1},ask:600,lead:60,evt:10,prot:1200,eve:1350,q0:60,q1:480};
+const NP=()=>{const n=cfg.n||{};return{...NDEF,...n,on:{...NDEF.on,...(n.on||{})}}};
+let askK=null,askT=null,askEd=false,askAdd=false;
+const nextK=k=>key(addD(pk(k),1)),evK=(k,m)=>m<cfg.set.roll*60?nextK(k):k;
+/* a session after midnight belongs to the evening before */
+const trainOn=k=>[...eventsOn(k).filter(e=>e.start!=null&&e.start>=cfg.set.roll*60),...eventsOn(nextK(k)).filter(e=>e.start!=null&&e.start<cfg.set.roll*60)].filter(e=>isTrain(e)&&!e.s);
+const alertsOn=()=>!!(window.SITE&&SITE.live&&SITE.live());
+function usual(t){const c={},hit=(m,w)=>{if(m==null)return;const q=((Math.round(m/30)*30)%1440+1440)%1440;c[q]=(c[q]||0)+w};for(const k of lastK(60)){for(const e of DY(k).ev)if(e.tr&&e.title===TN[t])hit(e.start,3);for(const o of W.wo[k]||[]){const y=wType(o.n);if(y===t)hit(o.a,2);else if(y==='other')hit(o.a,1)}}return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>+x[0]).sort((a,b)=>(a<360?a+1440:a)-(b<360?b+1440:b))}
+function clearTrain(k){for(const q of[k,nextK(k)]){const mine=e=>isTrain(e)&&e.start!=null&&(q===k?e.start>=cfg.set.roll*60:e.start<cfg.set.roll*60);if(DY(q).ev.some(mine))mutDay(q,d=>{d.ev=d.ev.filter(e=>!mine(e))});if(cfg.rec.some(r=>occurs(r,q)&&mine(r)))mutCfg(c=>{for(const r of c.rec)if(occurs(r,q)&&mine(r))(r.skip=r.skip||[]).push(q)})}}
+const askSnap=k=>snapshot(['cfg','d'+k,'d'+nextK(k)]);
+function setTrain(k,t,m){
+  const s=askSnap(k),q=evK(k,m);if(!askAdd)clearTrain(k);mutDay(q,d=>{d.ev.push({id:uid(),title:TN[t],start:m,dur:t==='handball'?90:t==='gym'?75:45,tr:1})});mutDay(k,d=>{d.tp={a:1};d.train=d.train.filter(x=>x!=='rest')});
+  askT=null;askEd=askAdd=false;buzz(20);plink(8);elBurst($('#ask'),[COL.coral,COL.ink],24);renderAll();toast(`${TN[t]} at ${fmtT(m)} is on your plan`,s);
+}
+function setRest(k){const s=askSnap(k);clearTrain(k);mutDay(k,d=>{d.tp={a:0};d.train=['rest']});askT=null;askEd=askAdd=false;plink(3);renderAll();toast('Rest day it is',s)}
+function renderAsk(){
+  const el=$('#ask');
+  const k0=tK(),k=askK&&askK>k0?askK:k0,tm=k!==k0,dn=tm?'tomorrow':'today',d=DY(k),L=trainOn(k),N=NP(),did=tm?[]:sess(k).filter(t=>whoopHas(k,t)||t==='other'),ta=!tm&&realM()>=cfg.set.roll*60&&realM()>1020||(!tm&&realM()<cfg.set.roll*60),tmb=ta&&!DY(nextK(k0)).tp?'<button class="btn sm" data-a="tm">Set tomorrow</button>':tm?'<button class="btn sm ghost" data-a="td">Back to today</button>':'';
+  const sig=askT?k+askT:'';if(sig&&el.dataset.s===sig)return;/* never redraw under a time being typed */el.dataset.s=sig;
+  if(askT){
+    const u=usual(askT),t0=u[0]??1200;
+    el.innerHTML=`<h3>What time is ${esc(TN[askT].toLowerCase())}${tm?' tomorrow':''}?</h3><div class="askt">${u.map(m=>`<button class="btn" data-m="${m}">${fmtT(m)}</button>`).join('')}<form id="askF"><label for="askI" class="vh">Time</label><input class="in" id="askI" type="time" required value="${pad(Math.floor(t0/60))}:${pad(t0%60)}"><button class="btn pri">Set</button></form><button class="btn ghost" data-a="back">Back</button></div>`;return;
+  }
+  if(!askEd&&(d.tp||did.length)){
+    if(d.tp&&d.tp.a===0)el.innerHTML=`<div class="askl"><div><b>Rest day ${dn}</b><span>No training reminders.</span></div>${tmb}<button class="btn sm" data-a="ed">Change</button></div>`;
+    else el.innerHTML=`<div class="askl"><div>${L.map(e=>{const r=((e.start-N.lead)%1440+1440)%1440,past=!tm&&(e.date===key(new Date())?e.start<realM():e.date<key(new Date()));return`<b>${esc(e.title)} at ${fmtT(e.start)}${tm?' tomorrow':''}</b><span>${past?'Started':alertsOn()&&N.on.pre?`Reminder at ${fmtT(r)}`:'On your plan'}</span>`}).join('')||`<b>${esc((did.length?did.map(t=>TN[t]):['Training']).join(' and '))} done today</b><span>Logged by WHOOP</span>`}</div>${window.SITE&&!alertsOn()&&!demo?'<button class="btn sm pri" data-a="nt">Turn on reminders</button>':''}${tmb}<button class="btn sm" data-a="add">Add another</button>${L.length?'<button class="btn sm ghost" data-a="ed">Change</button>':''}</div>`;
+    return;
+  }
+  const s=!askAdd&&L[0];
+  el.innerHTML=`<h3>${askAdd?`Another session ${dn}?`:`Training ${dn}?`}</h3><p>${alertsOn()?`You get a reminder ${N.lead===60?'an hour':fmtDur(N.lead)} before.`:window.SITE?'Pick one, then the time.':'To get reminded, answer in the Planner app. This copy inside Claude cannot send notifications.'}</p><div class="askb">${s?`<button class="pri" data-a="same">Yes, ${esc(s.title)} at ${fmtT(s.start)}</button>`:''}${['handball','gym','cardio'].map(t=>`<button data-t="${t}">${TN[t]}</button>`).join('')}<button data-a="${askEd||askAdd?'x':'rest'}">${askEd||askAdd?'Cancel':'Rest day'}</button></div>${askEd?'<div class="askt"><button class="btn ghost" data-a="rest">Make it a rest day</button></div>':''}${tm&&!askEd&&!askAdd?`<div class="askt">${tmb}</div>`:''}`;
+}
+$('#ask').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.type==='submit'&&b.closest('form'))return;const k=askK&&askK>tK()?askK:tK(),a=b.dataset.a;if(document.activeElement)document.activeElement.blur();plink(4);
+  if(b.dataset.t)askT=b.dataset.t;else if(b.dataset.m!=null){setTrain(k,askT,+b.dataset.m);return}
+  else if(a==='rest'){setRest(k);return}else if(a==='same'){const s=trainOn(k)[0],t=/handball/i.test(s.title)?'handball':/gym|weight|lift/i.test(s.title)?'gym':null;if(t)setTrain(k,t,s.start);else{const q=askSnap(k);mutDay(k,d=>{d.tp={a:1}});renderAll();toast('Confirmed',q)}return}
+  else if(a==='ed')askEd=true;else if(a==='add')askAdd=askEd=true;else if(a==='x')askEd=askAdd=false;else if(a==='back')askT=null;else if(a==='tm'){askK=nextK(tK());askEd=askAdd=false}else if(a==='td')askK=null;else if(a==='nt'){SITE.alerts();return}
+  renderAsk();
+});
+$('#ask').addEventListener('submit',e=>{e.preventDefault();const m=hm('T'+$('#askI').value);if(m==null)return;$('#askI').blur();setTrain(askK&&askK>tK()?askK:tK(),askT,m)});
+/* what a tapped notification opens */
+function deep(h){
+  const m=/^#go=([a-z]+)$/.exec(h||'');if(!m)return false;const w=m[1],to={ask:['today','#ask'],water:['today','#tank'],protein:['today','#cBar'],train:['today','#trChips'],habits:['today','#habCard'],week:['week'],body:['body'],today:['today'],rest:['today','#ask'],alerts:['today']}[w];try{history.replaceState(null,'','#'+(to?to[0]:'today'))}catch(e){}if(!to)return true;
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());go(to[0],false);if(w==='ask'||w==='rest'){askK=null;askT=null;askEd=askAdd=false;renderAsk()}if(w==='rest'&&!DY(tK()).tp)setRest(tK());if(w==='alerts'&&window.SITE)SITE.alerts();
+  if(to[1])setTimeout(()=>{const x=$(to[1]).closest('.panel')||$(to[1]);x.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});if(w==='ask'){x.classList.remove('pulse');void x.offsetWidth;x.classList.add('pulse')}},120);return true;
+}
+addEventListener('hashchange',()=>deep(location.hash));
+/* reminder times follow the hours you really keep, until you set one by hand */
+function tuneN(){
+  if(!window.SITE||demo||(cfg.n&&!cfg.n.auto))return;const N=pick(14,k=>wd(k).s&&wd(k).s.w!=null&&wd(k).s.n?wd(k).s:null).map(x=>x.v);if(N.length<5)return;const md=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)],r=m=>((Math.round(m/15)*15)%1440+1440)%1440;
+  const wake=md(N.map(s=>s.w)),li=wake-md(N.map(s=>s.n))*60/.95+1440,n={auto:1,ask:r(wake+45),prot:r(Math.min(wake+540,1380)),eve:r(clamp(li-150,1260,1500)),q0:r(li),q1:r(wake)},o=cfg.n;
+  if(!o||['ask','prot','eve','q0','q1'].some(k=>{const d=Math.abs(n[k]-(o[k]??-999));return Math.min(d,1440-d)>=30}))mutCfg(c=>{c.n={...(c.n||{}),...n}});
+}
+
 /* ---------- calendar ---------- */
 const H0=0,H1=24,HPX=()=>innerWidth<700?46:52;
 function lanes(list){
@@ -1056,16 +1112,16 @@ async function loadWhoop(force){
   const c=err&&err.code,busy=err&&/busy|rate|wait a minute|too many/i.test(err.message||'');
   if(got){W.at=Date.now();if(JSON.stringify([W.d,W.wo])!==before){for(const q of[W.d,W.wo])for(const k of Object.keys(q).sort().slice(0,-420))delete q[k];W.t=Date.now();markDirty('whoop')}else saveLocal()}
   wState=!err?'ok':busy||c==='server_unavailable'?'busy':c==='needs_reauth'?'auth':c==='approval_required'?'ask':['server_not_connected','server_not_found','selection_required'].includes(c)?'conn':['not_in_manifest','blocked_by_policy','not_granted','capability_disabled'].includes(c)?'deny':'err';
-  wBusy=false;if(wState==='ok')wTry=0;else if(wState==='busy'&&wTry<2){wTry++;wT=setTimeout(()=>loadWhoop(false),75000)}
+  wBusy=false;if(wState==='ok'){wTry=0;tuneN()}else if(wState==='busy'&&wTry<2){wTry++;wT=setTimeout(()=>loadWhoop(false),75000)}
   renderAll();
 }
 function wStatus(){
   const at=W.at?(()=>{const d=new Date(W.at),t=fmtT(d.getHours()*60+d.getMinutes());return key(d)===key(new Date())?t:`${fmtDate(key(d))}, ${t}`})():'',keep=at?` Showing what came in at ${at}.`:'';
-  $('#wstT').textContent={idle:at?`WHOOP, updated ${at}`:'',load:'Reading WHOOP…',ok:`WHOOP, updated ${at}`,off:(window.SITE?'WHOOP is not connected on this device yet.':'WHOOP shows up when you open this inside Claude.')+keep,busy:`WHOOP is busy.${keep}${wTry<=2&&wTry>0?' Trying again in a minute.':''}`,auth:'Miora needs you to sign in again, in Claude settings under Connectors.'+keep,ask:'Allow this page to read WHOOP through Miora.'+keep,conn:'Miora is not connected here. Check Claude settings, Connectors.'+keep,deny:'WHOOP is switched off for this page.'+keep,err:'WHOOP did not answer.'+keep}[wState]||'';
+  $('#wstT').textContent={idle:at?`WHOOP, updated ${at}`:'',load:'Reading WHOOP…',ok:`WHOOP, updated ${at}`,off:(window.SITE?'WHOOP is not connected yet.':'WHOOP shows up when you open this inside Claude.')+keep,busy:`WHOOP is busy.${keep}${wTry<=2&&wTry>0?' Trying again in a minute.':''}`,auth:'Miora needs you to sign in again, in Claude settings under Connectors.'+keep,ask:'Allow this page to read WHOOP through Miora.'+keep,conn:'Miora is not connected here. Check Claude settings, Connectors.'+keep,deny:'WHOOP is switched off for this page.'+keep,err:'WHOOP did not answer.'+keep}[wState]||'';
   if(window.SITE&&!demo&&['conn','auth','deny','err'].includes(wState))$('#wstT').textContent=(SITE.why||'WHOOP did not answer.')+keep;if(demo)$('#wstT').textContent='Sample readings';
-  const b=$('#wRef');b.classList.toggle('hide',wState==='load'||demo||(!window.SITE&&(wState==='off'||wState==='deny')));b.textContent=window.SITE&&wState==='off'?'Connect':wState==='ask'?'Allow':wState==='ok'||wState==='idle'?'Refresh':'Try again';
+  const b=$('#wRef');b.classList.toggle('hide',wState==='load'||demo||(!window.SITE&&(wState==='off'||wState==='deny')));b.textContent=window.SITE&&['off','conn','auth'].includes(wState)?'Connect':wState==='ask'?'Allow':wState==='ok'||wState==='idle'?'Refresh':'Try again';
 }
-$('#wRef').addEventListener('click',()=>{if(window.SITE&&wState==='off'){SITE.setup();return}wTry=0;loadWhoop(true)});
+$('#wRef').addEventListener('click',()=>{if(window.SITE&&['off','conn','auth'].includes(wState)){SITE.alerts();return}wTry=0;loadWhoop(true)});
 
 /* ---------- settings ---------- */
 const sdlg=$('#setDlg');
@@ -1092,7 +1148,7 @@ async function appBits(){
   $('#bkL').classList.toggle('hide',demo);$('#bkB').classList.toggle('hide',demo);
   const el=$('#getApp'),alone=matchMedia('(display-mode:standalone)').matches||navigator.standalone;let h='';
   if(window.SITE){const ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    h=(alone?'<div class="sub">You are in the installed app.</div>':instEv?'<button type="button" class="btn" data-a="inst">Install as an app</button>':ios?'<div class="sub">On iPhone: tap Share in Safari, then Add to Home Screen.</div>':'<div class="sub">In Chrome or Edge, use the install icon in the address bar. In Safari on Mac: File, Add to Dock.</div>')+'<button type="button" class="btn" data-a="setup">WHOOP, sync and my data</button>'}
+    h=(alone?'<div class="sub">You are in the installed app.</div>':instEv?'<button type="button" class="btn" data-a="inst">Install as an app</button>':ios?'<div class="sub">On iPhone: tap Share in Safari, then Add to Home Screen.</div>':'<div class="sub">In Chrome or Edge, use the install icon in the address bar. In Safari on Mac: File, Add to Dock.</div>')+'<button type="button" class="btn" data-a="setup">Bring in or move my data</button>'}
   else{try{desk=desk||(window.claude&&claude.use?await claude.use('desktop'):null)}catch(e){}
     if(desk&&desk.window){desk.app.dock.setIcon(drawIcon()).catch(()=>{});h=`<button type="button" class="btn" data-a="tray">${tray?'Hide recovery from the menu bar':'Show recovery in the menu bar'}</button>`}
     else{let s=null;try{s=desk&&desk.install?await desk.install.state():null}catch(e){}h=s==='available'?'<button type="button" class="btn" data-a="dinst">Install as a desktop app</button>':s==='installed'?'<button type="button" class="btn" data-a="dopen">Open the desktop app</button>':'<div class="sub">Open this in the Claude desktop app to install it with its own window and icon.</div>'}}
@@ -1104,9 +1160,9 @@ $('#getApp').addEventListener('click',async e=>{const a=(e.target.closest('[data
 setInterval(()=>{if(tray&&desk)setTray().catch(()=>{tray=false})},3e5);
 
 /* ---------- render all, clocks, start ---------- */
-function renderAll(){renderHero();renderToday();renderWater();renderProtein();renderTrain();renderHabits();renderStreaks();renderList();renderNews();renderMood();renderBody();renderCal();renderNums();renderGoals();renderYear();$('#foot').textContent=demo?'Sample data, nothing is saved.':mode==='local'?'Saved on this device only.':window.SITE?'Saved on this device and synced, encrypted.':'Saved to your Claude account, private to you.'}
+function renderAll(){renderHero();renderAsk();renderToday();renderWater();renderProtein();renderTrain();renderHabits();renderStreaks();renderList();renderNews();renderMood();renderBody();renderCal();renderNums();renderGoals();renderYear();$('#foot').textContent=demo?'Sample data, nothing is saved.':mode==='local'?'Saved on this device only.':window.SITE?'Saved on this device and on your own server.':'Saved to your Claude account, private to you.'}
 let lastDay=tK();
-setInterval(()=>{if(tK()!==lastDay){lastDay=tK();sel=null;weekOff=0;renderAll();loadWhoop(false)}else if(document.visibilityState==='visible'){renderToday();renderHero();renderCal()}},60000);
+setInterval(()=>{if(tK()!==lastDay){lastDay=tK();sel=null;weekOff=0;renderAll();loadWhoop(false)}else if(document.visibilityState==='visible'){renderToday();renderHero();renderCal();if(!askT)renderAsk()}},60000);
 setInterval(()=>{if(document.visibilityState==='visible'&&(wState==='ok'||wState==='busy')){wTry=0;loadWhoop(false)}},12e5);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(tK()!==lastDay){lastDay=tK();sel=null;renderAll()}if(W.at&&Date.now()-W.at>9e5&&wState==='ok')loadWhoop(false)});
 let rsW=innerWidth;addEventListener('resize',()=>{if((innerWidth<700)!==(rsW<700))renderCal();rsW=innerWidth});
@@ -1120,13 +1176,13 @@ function importAll(txt){
   if(j.W){const n=fixW(j.W);W={...n,t:now,d:{...W.d,...n.d},wo:{...W.wo,...n.wo}};dirty.add('whoop')}
   saveLocal();setSync();schedule();renderAll();return true;
 }
-window.planner={importAll,exportAll,fresh:()=>{setDemo(null);mutCfg(()=>{});renderAll()},whoop:()=>{mcp=null;wTry=0;loadWhoop(true)},sync:()=>initDb(),toast,isDemo:()=>demo};
-$('#mineB').addEventListener('click',()=>window.SITE&&SITE.setup());
+window.planner={importAll,exportAll,deep,prefs:NP,setN:f=>{mutCfg(c=>{c.n=NP();f(c.n)});renderAsk()},tune:tuneN,fmt:m=>fmtT(((m%1440)+1440)%1440),ask:renderAsk,clear:()=>{setDemo(null);renderAll()},fresh:()=>{setDemo(null);mutCfg(()=>{});renderAll()},whoop:quiet=>{mcp=null;wTry=0;loadWhoop(!quiet)},sync:()=>initDb(),toast,isDemo:()=>demo};
+$('#mineB').addEventListener('click',()=>window.SITE&&SITE.alerts());$('#ntBtn').classList.toggle('hide',!window.SITE);$('#ntBtn').addEventListener('click',()=>SITE.alerts());
 function start(data){
   if(window.SITE)SITE.unsample();loadLocal();if(window.SITE&&!cfg.t&&!W.t&&!Object.keys(days).length)setDemo(SITE.demo(tK()));if(data&&typeof data.dump==='string')$('#dump').value=data.dump;if(data&&typeof data.li==='string')$('#liIn').value=data.li;
   renderPrev();renderAll();const hv=location.hash.slice(1);navMark();if(VIEWS.includes(hv))go(hv,false);setSync();sizeGL();flatCore();requestAnimationFrame(loop);
   window.claude?.hot?.snapshot?.(()=>({dump:$('#dump').value,li:$('#liIn').value}));
-  initDb();setTimeout(()=>loadWhoop(false),500);appBits();
+  initDb();setTimeout(()=>loadWhoop(false),500);appBits();deep(location.hash);if(window.SITE)SITE.ready();
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }

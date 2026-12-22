@@ -6,7 +6,7 @@
 <title>2027 planner</title>
 <meta name="claude:search" content="A living glass planner and body dashboard with four views: Today, Body, Week and 2027. A glowing core breathes and beats at the viewer's own WHOOP numbers inside a 24-hour dial, with a water tank, a barbell loaded by protein, a handball goal, habits, mood and a jar of good things. The body view shows WHOOP Age and what drives it, sleep, training load, recovery patterns and personal bests. Similar to a life OS, habit tracker or fitness dashboard.">
 <meta name="description" content="A living glass planner for your day, body and year.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.workers.dev; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b0f1e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -71,6 +71,7 @@ h2{margin:0;font:500 clamp(26px,3.2vw,38px)/1.1 var(--big);letter-spacing:-.03em
   <nav class="nav" aria-label="Sections"><a href="#today">Today</a><a href="#body">Body</a><a href="#week">Week</a><a href="#year">2027</a></nav>
   <div class="sync" id="sync"><i></i><span id="syncTxt">Loading…</span></div>
   <button class="ico" id="sndBtn" aria-label="Sound" aria-pressed="false" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path id="sndW" d="M17 9.5l4 5m0-5l-4 5"/></svg></button>
+  <button class="ico hide" id="ntBtn" aria-label="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15z"/><path d="M10 21h4"/></svg><i id="ntDot"></i></button>
   <button class="ico" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
 </div></header>
 
@@ -118,6 +119,15 @@ h2{margin:0;font:500 clamp(26px,3.2vw,38px)/1.1 var(--big);letter-spacing:-.03em
 </style>
 <div class="wrap">
 <div class="panel hide" id="demoB" style="display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;margin-top:6px;padding:14px 14px 14px 22px"><span style="flex:1 1 240px"><b>You are looking at sample data.</b> Bring in yours and it stays private to you.</span><button class="btn pri" id="mineB">Make it mine</button></div>
+<style>
+#ntBtn{position:relative}#ntDot{position:absolute;right:9px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 2px #1b2142}#ntDot.ok{display:none}
+.ask{margin-top:18px}.ask.pulse{animation:apl 1.1s ease 2}@keyframes apl{50%{box-shadow:var(--edge),0 0 0 4px var(--coral)}}.ask h3{font:500 23px/1.2 var(--big);letter-spacing:-.04em}.ask p{margin:6px 0 0;color:var(--mute)}
+.askb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}.askb button{min-height:62px;border:0;border-radius:20px;background:var(--sheen),rgba(255,255,255,.07);box-shadow:var(--edge);font-weight:600;transition:transform .2s cubic-bezier(.3,1.7,.5,1)}.askb button:active{transform:scale(.94)}.askb .pri{grid-column:1/-1;background:var(--coral);color:#1c0c06;font-size:17px}
+.askt{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.askt .btn{min-height:50px;font-size:16px}.askt form{display:flex;gap:8px;flex:1 1 230px}.askt .in{min-height:50px}
+.askl{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}.askl>div{flex:1 1 200px}.askl b{display:block;font:500 20px/1.25 var(--big);letter-spacing:-.04em}.askl span{color:var(--mute)}
+@media(max-width:560px){.askb{grid-template-columns:repeat(2,minmax(0,1fr))}.ask h3{font-size:21px}}
+</style>
+<section class="panel ask" id="ask" aria-live="polite"></section>
 <section class="dump" id="dumpSec"><div class="panel">
   <div><label for="dump" class="vh">Plans, one per line</label><textarea id="dump" class="in" rows="1" placeholder="What's on your mind? gym tomorrow 8pm, call Mom sat 5pm, buy eggs"></textarea></div>
   <button class="btn pri" id="sortBtn">Sort it</button>

@@ -1,10 +1,10 @@
 # 2027 planner
 
-A living glass planner for your day, body and year. A core that breathes and beats at your own WHOOP numbers, a tank to fill, a bar to load, a goal to score in, a jar for good things.
+A living glass planner for your day, body and year. A core that breathes and beats at your own WHOOP numbers, a tank to fill, a bar to load, a goal to score in, a jar for good things. It asks if you train today and reminds you an hour before.
 
 **Open it: https://omartamerr10.github.io/planner-2027/**
 
-It starts with sample data. Yours never goes in this repository in readable form.
+It starts with sample data. Yours never goes in this repository.
 
 ## Put it on your phone or computer
 
@@ -15,49 +15,60 @@ It starts with sample data. Yours never goes in this repository in readable form
 | Windows, Mac, Linux | Chrome or Edge, install icon in the address bar |
 | Mac, Safari | File, Add to Dock |
 
-It opens in its own window and works offline.
+iPhones only allow notifications in the installed app, from iOS 16.4.
 
-## Make it yours
+## Set-up, once
 
-Press **Make it mine**, or Settings, then **WHOOP, sync and my data**.
+**1. The server.** A free Cloudflare Worker in your own account. It keeps devices in sync, reads WHOOP and sends the reminders.
 
-On iPhone, install it first and do this inside the installed app. It keeps its own data, separate from Safari.
+1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com/), open **Workers & Pages**, **Create**, and import this repository from GitHub.
+2. Leave every setting as it is. The name must stay `planner-2027`. Deploy.
+3. Copy its address, `planner-2027.<yours>.workers.dev`.
+4. In the planner press the bell, enter the address and choose a password. The first device to connect sets the password, so do this right away.
 
-1. **Bring my data.** In the planner inside Claude, not on the website: Settings, Copy everything. On the website, press **Paste and bring it in**.
-2. **WHOOP, live.** Needs the one-time set-up below.
-3. **Sync between devices.** Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with only *Account permissions, Gists, Read and write*. Use the same token and passphrase on each device.
+**2. Notifications.** On each device: the bell, then **Turn on notifications**.
 
-## WHOOP set-up, once
+**3. WHOOP.** The bell, then **Connect WHOOP**. It shows the two addresses to copy into a new app at [developer-dashboard.whoop.com](https://developer-dashboard.whoop.com/).
 
-1. Create an app at [developer.whoop.com](https://developer-dashboard.whoop.com/).
-   - Redirect URL: `https://omartamerr10.github.io/planner-2027/connect/`
-   - Scopes: recovery, cycles, sleep, workout, body measurement, offline
-2. In the website's set-up sheet press **Make one** to get a passphrase. Save it in your password manager.
-3. In this repository: Settings, Secrets and variables, Actions, add three secrets:
-   - `WHOOP_CLIENT_ID`
-   - `WHOOP_CLIENT_SECRET`
-   - `SYNC_PASSPHRASE`, the passphrase from step 2
-4. Open the [connect page](https://omartamerr10.github.io/planner-2027/connect/), sign in to WHOOP, copy the code.
-5. Actions, **WHOOP readings**, Run workflow, paste the code.
-6. In the planner, enter the passphrase and connect.
+Every later device needs only the address and the password. Updates never ask for anything again.
 
-After that it refreshes every hour by itself.
+## What it sends
 
-## What is private and what is not
+| Alert | When |
+| --- | --- |
+| Training question | every day, once more four hours later if still open |
+| Before training | 1 hour, or 30 min to 2 hours |
+| After training | seconds after WHOOP has the workout |
+| Morning recovery | when WHOOP has scored the night |
+| Plans | 10 minutes before each one |
+| Water, protein | only when behind |
+| Habits and mood, wind down | evening, from your own sleep hours |
+| Weekly review, wins, WHOOP Age, red-day strain, WHOOP not syncing | when they apply |
 
-- The code is public. The planner data stays in your browser.
-- WHOOP readings are stored in the `planner-data` branch, encrypted with AES-256-GCM. The key comes from your passphrase. Anyone can download that file, so use the generated passphrase, not a short one.
-- Sync uses one secret gist, encrypted the same way.
-- WHOOP Age and Pace of Aging are not in WHOOP's API. They are typed in once a week.
+Each has a switch and most have a time. Quiet hours hold everything back except training, plans and wind down.
+
+## How WHOOP stays fresh
+
+WHOOP calls the server when a sleep, recovery or workout is ready. The server also checks every ten minutes for day strain, and again when you open the planner. The first connection brings in about a year of history. WHOOP Age is not in WHOOP's API, so it is typed in once a week.
+
+## What is private
+
+- The code is public. The data is not in it.
+- Your plans, habits and WHOOP readings are stored in your browser and in your own Cloudflare account, readable by you and by nobody without the password.
+- The password never leaves your device. The server sees only a value derived from it, and stops guessing after eight wrong tries.
+- Notifications are encrypted on the way to your phone. They can show health numbers on the lock screen: hide previews in your phone settings if you mind.
+- Forgot the password? Delete the Worker, import it again, and connect a device that still has the data.
 
 ## Files
 
 | File | What it does |
 | --- | --- |
 | `index.html`, `app.js` | the planner |
-| `site.js` | storage, encryption, sync and sample data for the website |
-| `sw.js` | offline |
-| `sync/whoop.mjs`, `.github/workflows/whoop.yml` | the hourly WHOOP job |
-| `connect/` | the WHOOP sign-in return page |
+| `site.js` | connection, alerts sheet and sample data for the website |
+| `sw.js` | offline and showing notifications |
+| `server/index.js` | sign-in, sync, WHOOP, the clock |
+| `server/reminders.js` | what to say and when |
+| `server/whoop.js`, `server/push.js` | WHOOP records, web push |
+| `wrangler.jsonc` | tells Cloudflare how to run it |
 
 Not a medical device. Fonts: Onest and Unbounded, SIL Open Font License.

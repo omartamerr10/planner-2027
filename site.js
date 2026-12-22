@@ -1,79 +1,127 @@
 /* The website shell. The planner itself (app.js) is the same code that runs as a Claude artifact, where Claude
    supplies storage, sync and WHOOP. Here this file supplies them:
-   - data lives in this browser
-   - optional sync between devices through one secret GitHub gist, encrypted before it leaves the device
-   - optional WHOOP readings, fetched by a GitHub Action and stored encrypted in the planner-data branch */
+   - data lives in this browser, so the page works offline
+   - once connected, it is also kept on Omar's own small server (server/), which syncs devices, reads WHOOP and sends reminders */
 (()=>{
-const REPO='omartamerr10/planner-2027',DATA=`https://raw.githubusercontent.com/${REPO}/planner-data/whoop.enc.json`,FILE='planner-2027.sync.json',KEY='planner2027.site',ITER=600000;
+const HOME='',KEY='planner2027.site',ITER=600000;
 const S=window.SITE={why:''};
-let conf={};try{conf=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
+let conf={};try{conf=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}if(!conf.tok)conf={url:conf.url};
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(conf))}catch(e){}};
 const $=s=>document.querySelector(s),err=(code,message)=>Object.assign(new Error(message),{code});
+const ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),app=()=>matchMedia('(display-mode:standalone)').matches||!!navigator.standalone;
+const device=()=>(ios?'iPhone':/Android/.test(navigator.userAgent)?'Android':/Mac/.test(navigator.userAgent)?'Mac':'Computer')+(app()?' app':'');
 
-/* ---------- encryption: AES-GCM with a key stretched from the passphrase ---------- */
-const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)},un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),keys=new Map();
-async function keyFor(pass,salt){
-  const id=pass+'\n'+salt;if(keys.has(id))return keys.get(id);
-  const p=crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']).then(k=>crypto.subtle.deriveKey({name:'PBKDF2',salt:un64(salt),iterations:ITER,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']));
-  keys.set(id,p);return p;
+/* ---------- the server ---------- */
+async function api(path,body,o={}){
+  let r;try{r=await fetch((o.url||conf.url)+path,{method:body?'POST':'GET',cache:'no-store',headers:{...(conf.tok?{Authorization:'Bearer '+conf.tok}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),...(o.live?{keepalive:true}:{})})}catch(e){throw err('unavailable','No connection to the server.')}
+  let j={};try{j=await r.json()}catch(e){}if(r.ok)return j;
+  if(r.status===401&&conf.tok){conf={url:conf.url};keep();dot()}throw err(r.status===401||r.status===403?'auth':'unavailable',j.error||'The server did not answer.');
 }
-async function seal(obj,pass,salt){salt=salt||b64(crypto.getRandomValues(new Uint8Array(16)));const iv=crypto.getRandomValues(new Uint8Array(12)),d=await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyFor(pass,salt),new TextEncoder().encode(JSON.stringify(obj)));return{v:1,s:salt,i:b64(iv),d:b64(d)}}
-async function open(box,pass){if(!box||box.v!==1)throw err('bad','That file is not in a format this page knows.');let d;try{d=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(box.i)},await keyFor(pass,box.s),un64(box.d))}catch(e){throw err('pass','The passphrase does not match.')}return JSON.parse(new TextDecoder().decode(d))}
-S.crypto={seal,open};
 
-/* ---------- WHOOP ---------- */
+/* ---------- WHOOP, already fetched by the server ---------- */
 let got=null,gotAt=0;
-async function readings(fresh){
-  if(got&&!fresh&&Date.now()-gotAt<3e5)return got;
-  let r;try{r=await fetch(`${DATA}?t=${Math.floor(Date.now()/6e4)}`,{cache:'no-store'})}catch(e){S.why='No connection.';throw err('server_unavailable','offline')}
-  if(r.status===404){S.why='The WHOOP job has not run yet.';throw err('server_not_connected','no data yet')}
-  if(!r.ok){S.why='GitHub did not answer.';throw err('server_unavailable','http '+r.status)}
-  try{got=await open(await r.json(),conf.pass)}catch(e){S.why=e.message;throw err('not_in_manifest',e.message)}
-  S.why='';gotAt=Date.now();return got;
+async function readings(from,fresh){
+  if(got&&Date.now()-gotAt<(fresh?1500:15000))return got;
+  if(fresh)await api('/whoop/refresh',{});let d=await api('/whoop?from='+(conf.n?from:''));const total=d=>d.n;
+  if(d.state==='none'){S.why='WHOOP is not connected yet.';throw err('server_not_connected','none')}
+  if(conf.n&&total(d)!==conf.n)d=await api('/whoop');conf.n=total(d)||undefined;keep();
+  S.why=d.state==='auth'?'WHOOP needs you to sign in again.':'';gotAt=Date.now();return got=d;
 }
-const mcp={callTool:async(server,tool,input,opt)=>{const d=await readings(opt&&opt.cache&&opt.cache.refresh&&tool==='whoop_get_recovery');if(!d[tool])throw err('tool_error','missing');return{payload:d[tool]}}};
+const mcp={callTool:async(server,tool,input,opt)=>{let d;try{d=await readings((input&&input.startDate)||'',!!(opt&&opt.cache&&opt.cache.refresh)&&tool==='whoop_get_recovery')}catch(e){if(e.code==='unavailable'||e.code==='auth'){S.why=e.message;throw err(e.code==='auth'?'not_in_manifest':'server_unavailable',e.message)}throw e}if(d.state==='auth'&&!d[tool])throw err('needs_reauth',S.why);return{payload:d[tool]}}};
 
-/* ---------- sync between devices ---------- */
-const gh=async(path,o={})=>{let r;try{r=await fetch('https://api.github.com'+path,{...o,cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+conf.token,...(o.body?{'Content-Type':'application/json'}:{})}})}catch(e){throw err('unavailable','No connection.')}if(r.status===401||r.status===403)throw err('auth','GitHub refused the token.');if(!r.ok)throw err('unavailable','GitHub answered '+r.status);return r.json()};
-const docs=new Map(),subs=new Set();let salt=null,pushT=0,wait=[],seen='',running=null;
-const merge=o=>{let ch=false;for(const id in o){const n=o[id],l=docs.get(id);if(!l||(+n.t||0)>(+l.t||0)){docs.set(id,n);ch=true}}return ch};
-async function findGist(){if(conf.gist)return conf.gist;for(let p=1;p<4;p++){const L=await gh(`/gists?per_page=100&page=${p}`);const g=L.find(x=>x.files&&x.files[FILE]);if(g){conf.gist=g.id;keep();return g.id}if(L.length<100)break}return null}
-async function pull(){
-  const id=await findGist();if(!id)return false;let g;try{g=await gh('/gists/'+id)}catch(e){if(/404/.test(e.message)){delete conf.gist;keep();return false}throw e}
-  const f=g.files&&g.files[FILE];if(!f)return false;if(g.updated_at===seen)return false;const txt=f.truncated?await(await fetch(f.raw_url,{cache:'no-store'})).text():f.content,box=JSON.parse(txt);salt=box.s;const o=await open(box,conf.pass);seen=g.updated_at;return merge(o.docs||{});
-}
-async function push(){
-  await pull();const body={files:{[FILE]:{content:JSON.stringify(await seal({docs:Object.fromEntries(docs)},conf.pass,salt))}}},id=await findGist();
-  const g=id?await gh('/gists/'+id,{method:'PATCH',body:JSON.stringify(body)}):await gh('/gists',{method:'POST',body:JSON.stringify({...body,public:false,description:'2027 planner sync, encrypted'})});conf.gist=g.id;seen=g.updated_at;keep();
-}
+/* ---------- sync ---------- */
+const docs=new Map(),subs=new Set();let rev=0,wAt=null,out={},wait=[],outT=0,running=null;
 const line=f=>running=(running||Promise.resolve()).catch(()=>{}).then(f);
 const snap=()=>{const L=[...docs].map(([id,d])=>({id,exists:true,data:()=>JSON.parse(JSON.stringify(d))}));return{docs:L,size:L.length,empty:!L.length,metadata:{fromCache:false,hasPendingWrites:false}}};
 const tell=()=>subs.forEach(f=>f(snap()));
+async function pull(){
+  const o=await api('/sync?since='+rev);let ch=false;if(o.rev<rev){rev=0;docs.clear();return pull()}rev=o.rev;for(const id in o.docs){const n=o.docs[id],l=docs.get(id);if(!l||(+n.t||0)>(+l.t||0)){docs.set(id,n);ch=true}}
+  if(o.w!==wAt){const first=wAt===null;wAt=o.w;if(!first&&window.planner)planner.whoop(true)}return ch;
+}
+const flush=()=>{const o=out,w=wait;out={};wait=[];if(!w.length)return;line(async()=>{const t=JSON.stringify(o).length;await api('/sync',{docs:o},{live:t<6e4})}).then(()=>w.forEach(x=>x[0]()),e=>w.forEach(x=>x[1]({code:e.code==='auth'?'denied':'unavailable',message:e.message})))};
 const db={
-  doc:p=>({set:d=>new Promise((ok,no)=>{docs.set(p.split('/').pop(),d);wait.push([ok,no]);clearTimeout(pushT);pushT=setTimeout(()=>{const w=wait;wait=[];line(push).then(()=>{w.forEach(x=>x[0]());tell()},e=>w.forEach(x=>x[1]({code:'unavailable',message:e.message})))},1500)})}),
-  collection:()=>({onSnapshot(fn){subs.add(fn);const go=n=>{if(!subs.has(fn))return;line(pull).then(()=>fn(snap()),e=>{S.syncWhy=e.message;if(e.code!=='auth'&&e.code!=='pass')setTimeout(()=>go(n+1),Math.min(6e4,4000*2**n))})};go(0);return()=>subs.delete(fn)}})
+  doc:p=>({set:d=>new Promise((ok,no)=>{const id=p.split('/').pop();if(id==='whoop')return ok();/* the server reads those itself */docs.set(id,d);out[id]=d;wait.push([ok,no]);clearTimeout(outT);outT=setTimeout(flush,120)})}),
+  collection:()=>({onSnapshot(fn){subs.add(fn);const go=n=>{if(!subs.has(fn))return;line(pull).then(()=>fn(snap()),e=>{if(e.code!=='auth')setTimeout(()=>go(n+1),Math.min(6e4,4000*2**n))})};go(0);return()=>subs.delete(fn)}})
 };
-setInterval(()=>{if(conf.token&&subs.size&&document.visibilityState==='visible')line(pull).then(c=>c&&tell(),()=>{})},45000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&conf.token&&subs.size)line(pull).then(c=>c&&tell(),()=>{})});
+const beat=()=>{if(conf.tok&&subs.size)line(pull).then(c=>c&&tell(),()=>{})};
+setInterval(()=>{if(document.visibilityState==='visible')beat()},25000);
+document.addEventListener('visibilitychange',()=>{if(!conf.tok)return;if(document.visibilityState==='hidden'){clearTimeout(outT);flush()}else{beat();api('/whoop/refresh',{}).then(beat,()=>{})}});
+addEventListener('online',beat);
+window.claude={use:async n=>!conf.tok?null:n==='mcp'?mcp:n==='db'?db:n==='user'?{id:async()=>'me'}:null};
 
-window.claude={use:async n=>n==='mcp'?(conf.pass&&conf.whoop?mcp:null):n==='db'?(conf.pass&&conf.token?db:null):n==='user'?{id:async()=>'me'}:null};
+/* ---------- notifications ---------- */
+const can=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+S.live=()=>!!(conf.tok&&conf.push&&can()&&Notification.permission==='granted');
+const un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function subscribe(k){
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();const ks=sub&&sub.options&&sub.options.applicationServerKey;
+  if(sub&&ks&&btoa(String.fromCharCode(...new Uint8Array(ks)))!==btoa(String.fromCharCode(...un64(k)))){await sub.unsubscribe();sub=null}
+  sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:un64(k)});await api('/push/on',{sub:sub.toJSON(),site:location.origin+location.pathname,name:device()});conf.push=1;keep();
+}
+const dot=()=>{const d=$('#ntDot');if(d)d.classList.toggle('ok',S.live())};
+S.ready=async()=>{
+  dot();if(!conf.tok)return;api('/tz',{tz:Intl.DateTimeFormat().resolvedOptions().timeZone}).catch(()=>{});
+  // phones quietly drop old subscriptions, so it is renewed on every start
+  if(S.live())try{await subscribe((await api('/state')).key)}catch(e){}
+};
 
-/* ---------- set-up sheet ---------- */
-const word=()=>{const A='abcdefghjkmnpqrstuvwxyz23456789';let s='';while(s.length<24){const x=crypto.getRandomValues(new Uint8Array(1))[0];if(x<A.length*8)s+=A[x%A.length]}return s.match(/.{6}/g).join('-')};
-document.body.insertAdjacentHTML('beforeend',`<dialog id="siteDlg"><form method="dialog">
-<h3>Make it yours</h3>
-<label>1. Bring my data<textarea class="in" id="sdJ" rows="2" placeholder="From the planner inside Claude: Settings, Copy everything"></textarea></label>
-<div class="sub hide" id="sdH"></div><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn pri" id="sdI">Paste and bring it in</button><button type="button" class="btn" id="sdF">Start empty</button></div>
-<div id="sdR" role="alert" class="hide" style="padding:12px 14px;border-radius:14px;background:rgba(255,207,92,.16);font-size:15px;line-height:1.4"></div>
-<div style="height:1px;background:rgba(255,255,255,.14)"></div>
-<label>2. Passphrase, for WHOOP and sync<div class="row"><input class="in" id="sdP" type="password" autocomplete="current-password" placeholder="12 characters or more"><button type="button" class="btn" id="sdG">Make one</button></div></label>
-<label class="chk"><input type="checkbox" id="sdW"> Read WHOOP on this device</label>
-<label>3. Sync my devices, with a GitHub token that can only use gists<input class="in" id="sdT" type="password" autocomplete="off" placeholder="Leave empty for no sync"></label>
-<div class="sub" id="sdM" role="status">Everything is encrypted with the passphrase before it leaves this device. <a href="https://github.com/${REPO}#readme" target="_blank" rel="noopener" style="color:inherit">Step by step guide</a></div>
-<div class="dfoot"><button type="button" class="btn" id="sdC">Close</button><button type="button" class="btn pri" id="sdS">Save and connect</button></div></form></dialog>`);
-const D=$('#siteDlg'),msg=t=>{$('#sdM').textContent=t};
-S.setup=()=>{$('#sdP').value=conf.pass||'';$('#sdT').value=conf.token||'';$('#sdW').checked=conf.whoop!==false;say('');
-  const ios=/iPhone|iPad/.test(navigator.userAgent),app=matchMedia('(display-mode:standalone)').matches||navigator.standalone,h=$('#sdH');h.classList.toggle('hide',!ios||!!app);h.textContent='On iPhone, first tap Share, Add to Home Screen, and open it from there. The installed app keeps its own data, so bring yours in there.';D.showModal();D.scrollTop=0};
+/* ---------- the alerts sheet: connect once, then switches ---------- */
+const ROWS=[['ask','Training question','Asks every day, once more if you miss it','time','ask'],['pre','Before training','With your recovery and what to eat',[[30,'30 min'],[60,'1 hour'],[90,'1h 30m'],[120,'2 hours']],'lead'],['post','After training','Strain, peak heart rate, protein left'],['morn','Morning recovery','The moment WHOOP has scored your night'],['evt','Everything on your plan','Before each event with a time',[[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min']],'evt'],['water','Water','Only when you fall behind'],['prot','Protein check','Only when you are under target','time','prot'],['eve','Habits and mood','What is still open','time','eve'],['bed','Wind down','45 min before lights out, from your WHOOP sleep need'],['win','Wins and streaks','Weekly goal, 7, 14, 30 days'],['week','Weekly review','On the last evening of your week'],['load','Too much on a red day','High strain with low recovery'],['age','WHOOP Age','Sundays, to type in the new number'],['stale','WHOOP is not syncing','When no recovery came in']];
+document.body.insertAdjacentHTML('beforeend',`<style>
+#alDlg h3{font-size:24px}.al{display:grid;gap:14px}.alr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 12px;align-items:center;min-height:58px}.alr b{font-weight:600;font-size:16px;color:var(--ink)}.alr span{grid-column:1;font-size:14px;color:var(--mute);line-height:1.3;font-weight:400}.alr .in{width:auto;min-height:42px;padding:6px 10px;grid-row:1/3;grid-column:2}@media(max-width:560px){.alr{grid-template-columns:minmax(0,1fr) auto}.alr>.in,.alr>.row{grid-row:3!important;grid-column:1/3!important;justify-self:start;margin-top:6px}.alr .sw{grid-column:2}}
+.sw{appearance:none;-webkit-appearance:none;width:54px;height:32px;margin:0;border-radius:20px;background:rgba(255,255,255,.16);box-shadow:var(--edge);position:relative;cursor:pointer;transition:background .25s;grid-row:1/3;grid-column:3}.sw::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}.sw:checked{background:var(--mint)}.sw:checked::after{transform:translateX(22px)}
+.box{display:grid;gap:10px;padding:16px;border-radius:20px;background:rgba(255,255,255,.07);box-shadow:var(--edge)}.box b{font-size:17px}.nx{display:flex;gap:12px;font-size:15px}.nx b{font-size:15px;min-width:70px;font-variant-numeric:tabular-nums}.say2{padding:12px 14px;border-radius:14px;background:rgba(255,207,92,.16);font-size:15px;line-height:1.4}.cp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px}.cp code{overflow-wrap:anywhere;color:var(--ink)}#alDlg details summary{cursor:pointer;font-weight:600;padding:8px 0}
+</style><dialog id="alDlg"><form method="dialog"><h3 id="alH">Alerts</h3><div id="alM" class="say2 hide" role="alert"></div><div class="al" id="alB"></div><div class="dfoot"><button type="button" class="btn" id="alC">Close</button></div></form></dialog>
+<dialog id="siteDlg"><form method="dialog">
+<h3>Bring in my data</h3>
+<div class="sub" id="sdH"></div>
+<label>From the planner inside Claude: Settings, Copy everything<textarea class="in" id="sdJ" rows="2" placeholder="Paste here, or press the button"></textarea></label>
+<div id="sdR" role="alert" class="say2 hide"></div>
+<div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn pri" id="sdI">Paste and bring it in</button><button type="button" class="btn" id="sdF">Start empty</button><button type="button" class="btn" id="sdC">Close</button></div></form></dialog>`);
+const A=$('#alDlg'),D=$('#siteDlg'),B=$('#alB'),note=t=>{const m=$('#alM');m.textContent=t||'';m.classList.toggle('hide',!t);if(t)m.scrollIntoView({block:'nearest'})};
+let st=null,busy=false;
+const hhmm=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function draw(){
+  if(!conf.tok){
+    $('#alH').textContent='Connect once';
+    B.innerHTML=(ios&&!app()?'<div class="say2">You are in Safari. iPhones only allow notifications in the installed app: tap Share, Add to Home Screen, then open Planner from there and come back to this bell.</div>':'')+`<div class="sub" style="font-size:15px">After this, your data, WHOOP and reminders stay on every device. You never paste or import again, and updates keep everything.</div>${HOME?'':`<label>Server address<input class="in" id="alU" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="planner-2027.yourname.workers.dev" value="${esc(conf.url||'')}"></label>`}<input name="username" autocomplete="username" value="planner" style="display:none"><label>Password<input class="in" id="alP" type="password" autocomplete="current-password" minlength="10" placeholder="10 characters or more"></label><div class="sub">The first device chooses it. Use the same one on the others.</div><button type="button" class="btn pri" data-a="login">Connect</button><button type="button" class="btn ghost" data-a="import">Bring in a copy from Claude</button>`;return;
+  }
+  $('#alH').textContent='Alerts';const N=planner.prefs(),w=st&&st.whoop,on=S.live();
+  const push=on?`<div class="box"><b>On for this device</b>${st&&st.ahead.length?`<div class="sub">Coming up today</div>${st.ahead.map(x=>`<div class="nx"><b>${esc(x.at)}</b><span>${esc(x.t)}</span></div>`).join('')}`:'<div class="sub">Nothing else has a fixed time today.</div>'}<div class="row"><button type="button" class="btn sm" data-a="test">Send a test</button><button type="button" class="btn sm ghost" data-a="off">Turn off here</button></div></div>`
+    :`<div class="box"><b>Notifications are off on this device</b>${ios&&!app()?'<div class="sub">iPhones only allow them in the installed app. In Safari tap Share, Add to Home Screen, and open Planner from there.</div>':!can()?'<div class="sub">This browser cannot receive them. Use the installed app, Chrome, Edge or Safari.</div>':Notification.permission==='denied'?'<div class="sub">They were blocked before. Allow them for Planner in your device settings, then come back.</div>':'<button type="button" class="btn pri" data-a="on">Turn on notifications</button>'}</div>`;
+  const wh=!st?'':w.state==='ok'?`<div class="box"><b>WHOOP is live</b><div class="sub">Checked ${w.at?new Date(w.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'just now'}. ${w.days} mornings on record${w.filling?', older ones still coming in':''}.${w.why?` Last try: ${esc(w.why)}.`:''}</div></div>`
+    :`<div class="box"><b>${w.state==='auth'?'WHOOP needs you again':'Connect WHOOP'}</b>${w.app?'<button type="button" class="btn pri" data-a="wgo">Sign in to WHOOP</button>':''}<details ${w.app?'':'open'}><summary>${w.app?'Change the WHOOP app details':'Once, about five minutes'}</summary><div class="al"><div class="sub">1. Create an app at <a href="https://developer-dashboard.whoop.com/" target="_blank" rel="noopener" style="color:inherit">developer-dashboard.whoop.com</a>. Tick every read scope and offline.</div><div class="sub">2. Copy these two into it:</div><div class="cp"><span>Redirect URL<br><code>${esc(conf.url)}/whoop/callback</code></span><button type="button" class="btn sm" data-c="${esc(conf.url)}/whoop/callback">Copy</button></div><div class="cp"><span>Webhook URL, version v2<br><code>${esc(conf.url)}/whoop/hook</code></span><button type="button" class="btn sm" data-c="${esc(conf.url)}/whoop/hook">Copy</button></div><div class="sub">3. WHOOP shows two values. Enter them here:</div><label>Client ID<input class="in" id="alI" autocomplete="off" spellcheck="false"></label><label>Client Secret<input class="in" id="alS" type="password" autocomplete="off"></label><button type="button" class="btn pri" data-a="wapp">Save and sign in to WHOOP</button></div></details></div>`;
+  const ctl=(t,k)=>t==='time'?`<input type="time" class="in" data-n="${k}" aria-label="Time" value="${hhmm(N[k])}">`:Array.isArray(t)?`<select class="in" data-n="${k}" aria-label="How long before">${t.map(([v,l])=>`<option value="${v}"${v===N[k]?' selected':''}>${l}</option>`).join('')}</select>`:'';
+  B.innerHTML=push+wh+`<div class="al" id="alR">${ROWS.map(([id,n,s,t,k])=>`<label class="alr"><b>${n}</b><span>${s}</span>${N.on[id]?ctl(t,k):''}<input type="checkbox" class="sw" data-on="${id}"${N.on[id]?' checked':''}></label>`).join('')}<div class="alr"><b>Quiet hours</b><span>Only training, plans and wind down get through</span><div class="row" style="grid-row:1/3;grid-column:2/4;gap:6px"><input type="time" class="in" data-n="q0" aria-label="Quiet from" value="${hhmm(N.q0)}"><input type="time" class="in" data-n="q1" aria-label="Quiet until" value="${hhmm(N.q1)}"></div></div></div><div class="sub">${N.auto?'Times follow the hours you really sleep, until you change one.':''} Your data is on your own server and this device. <button type="button" class="btn sm ghost" data-a="out">Sign out here</button></div>`;
+}
+async function load(){if(!conf.tok)return;try{st=await api('/state');const f=document.activeElement,typing=B.contains(f)&&(f.tagName==='SELECT'||f.tagName==='INPUT'&&f.type!=='checkbox');if(A.open&&!typing)draw()}catch(e){note(e.message);if(!conf.tok)draw()}}
+S.alerts=()=>{note('');draw();if(!A.open){A.showModal();A.scrollTop=0}load();dot()};
+const acts={
+  async login(){
+    const raw=HOME||$('#alU').value.trim(),pw=$('#alP').value;let url;try{url=new URL(/^https?:/.test(raw)?raw:'https://'+raw).origin}catch(e){return note('Paste the server address from Cloudflare first.')}
+    if(pw.length<10)return note('Use at least 10 characters.');note('Connecting…');
+    try{const h=await api('/hello',null,{url});if(!h.planner)throw err('x','')}catch(e){return note('No planner answers at that address. Check it, or try again in a minute.')}
+    // the password itself never leaves this device: the server only sees what comes out of 600,000 rounds
+    const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']),b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode('planner-2027 '+url),iterations:ITER,hash:'SHA-256'},k,256);
+    let r;try{r=await api('/login',{key:btoa(String.fromCharCode(...new Uint8Array(b))),name:device()},{url})}catch(e){return note(e.message)}
+    conf={url,tok:r.token};keep();rev=0;docs.clear();wAt=null;got=null;if(planner.isDemo())r.fresh?planner.fresh():planner.clear();note('');planner.sync();planner.tune();S.ready();draw();await load();planner.whoop();planner.toast(r.fresh?'Connected. This is your password from now on':'Connected. Your data is coming in');
+  },
+  async on(){
+    // asked first thing inside the tap, or iPhones refuse
+    const p=await Notification.requestPermission();if(p!=='granted'){draw();return note('Notifications were not allowed.')}
+    note('');try{await subscribe(st?st.key:(await api('/state')).key)}catch(e){return note(e.code?e.message:'This device refused: '+e.message)}dot();planner.ask();await load();draw();await acts.test();
+  },
+  async test(){const r=await api('/push/test',{});note(r.sent?'Sent. It should appear within a few seconds.':r.problem||'This device is not registered. Turn notifications off and on.')},
+  async off(){try{const s=await(await navigator.serviceWorker.ready).pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}await api('/push/off',{});conf.push=0;keep();dot();planner.ask();draw()},
+  async wapp(){const id=$('#alI').value.trim(),secret=$('#alS').value.trim();if(!id||!secret)return note('Both values are needed.');location.href=(await api('/whoop/app',{id,secret})).url},
+  async wgo(){location.href=(await api('/whoop/app',{})).url},
+  async out(){await acts.off().catch(()=>{});await api('/logout',{}).catch(()=>{});conf={url:conf.url};keep();dot();note('Signed out here. Your data is still on this device and on the server.');draw()},
+  import(){A.close();S.setup()}
+};
+A.addEventListener('click',async e=>{const c=e.target.closest('[data-c]');if(c){try{await navigator.clipboard.writeText(c.dataset.c);c.textContent='Copied'}catch(x){}return}const b=e.target.closest('[data-a]');if(!b||busy)return;busy=true;try{await acts[b.dataset.a]()}catch(x){note(x.message)}busy=false});
+B.addEventListener('change',e=>{const t=e.target,k=t.dataset.n;if(t.dataset.on){planner.setN(n=>{n.on[t.dataset.on]=t.checked?1:0});draw()}else if(k&&t.value){const v=t.type==='time'?+t.value.slice(0,2)*60+ +t.value.slice(3,5):+t.value;planner.setN(n=>{n[k]=v;if(t.type==='time')n.auto=0})}else return;setTimeout(load,1500)});
+A.querySelector('form').addEventListener('submit',e=>{e.preventDefault();if(!conf.tok)$('[data-a="login"]').click()});$('#alC').addEventListener('click',()=>A.close());
+S.setup=()=>{say('');$('#sdH').textContent=conf.tok?'You are connected, so you should not need this. What you paste replaces what is here.':'Connect under the bell instead and you never need this again.';D.showModal();D.scrollTop=0};
 D.querySelector('form').addEventListener('submit',e=>e.preventDefault());$('#sdC').addEventListener('click',()=>D.close());
 /* always answers, right under the button. Phones like to curl quotes and add text around a paste, so both are undone */
 const say=t=>{const r=$('#sdR');r.textContent=t;r.classList.toggle('hide',!t);if(t)r.scrollIntoView({block:'nearest'})};
@@ -88,20 +136,12 @@ $('#sdI').addEventListener('click',async()=>{
   if(!j){say(/^\s*\{"v"/.test(v)?'Only part of the copy arrived. Copy everything again and paste it in one go.':'What was pasted is not a planner copy. In the planner inside Claude use Settings, Copy everything.');return}
   if(isSample(j)){say('That is the sample data from this website, not yours. Open the planner inside Claude, the one with your real recovery on it, then Settings, Copy everything there.');return}
   try{if(!planner.importAll(t))throw new Error('not accepted')}catch(e){say('The copy arrived but could not be opened: '+e.message);return}
-  const n=Object.keys((j.W||{}).d||{}).length;$('#sdJ').value='';D.close();scrollTo(0,0);planner.toast(n?`Your data is in, with ${n} days of WHOOP`:'Your plans are in. That copy had no WHOOP readings: reload the Claude version and copy again');
+  const n=Object.keys((j.W||{}).d||{}).length;$('#sdJ').value='';D.close();scrollTo(0,0);planner.sync();planner.toast(n?`Your data is in, with ${n} days of WHOOP`:'Your plans are in. That copy had no WHOOP readings: reload the Claude version and copy again');
 });
 $('#sdF').addEventListener('click',()=>{if(planner.isDemo())planner.fresh();D.close()});
-$('#sdG').addEventListener('click',async()=>{const p=word();$('#sdP').value=p;$('#sdP').type='text';try{await navigator.clipboard.writeText(p);msg('Copied. Save it in your password manager: nobody can recover it.')}catch(e){msg('Save this in your password manager: nobody can recover it.')}});
-$('#sdS').addEventListener('click',async()=>{
-  const p=$('#sdP').value.trim(),t=$('#sdT').value.trim(),w=$('#sdW').checked;if((t||w)&&p.length<12){msg('Use at least 12 characters, or tap Make one.');return}
-  const old={...conf};conf={pass:p,token:t,whoop:w,...(t===old.token&&old.gist?{gist:old.gist}:{})};got=null;seen='';msg('Checking…');
-  if(t){try{await line(pull)}catch(e){msg(e.code==='pass'?'Another device synced with a different passphrase.':e.message);conf=old;return}}
-  let note='';if(w){try{await readings(true)}catch(e){note=S.why}}
-  keep();if(planner.isDemo())planner.fresh();if(t)planner.sync();if(w)planner.whoop();D.close();planner.toast(note?`Saved. ${note}`:'Connected');
-});
 
 /* earlier the sample could be copied and brought in as if it were real. Undo that once; a copy is kept aside */
-S.unsample=()=>{try{const K='planner2027.v1',t=localStorage.getItem(K),j=JSON.parse(t||'null');if(j&&j.W&&j.W.b&&j.W.b.hr===192&&j.cfg&&j.cfg.birth==='2000-05-01'&&!conf.token){localStorage.setItem('planner2027.sample-import',t);localStorage.removeItem(K)}}catch(e){}};
+S.unsample=()=>{try{const K='planner2027.v1',t=localStorage.getItem(K),j=JSON.parse(t||'null');if(j&&j.W&&j.W.b&&j.W.b.hr===192&&j.cfg&&j.cfg.birth==='2000-05-01'&&!conf.tok){localStorage.setItem('planner2027.sample-import',t);localStorage.removeItem(K)}}catch(e){}};
 
 /* ---------- sample data, so a first visit is not an empty page ---------- */
 S.demo=k0=>{
@@ -115,5 +155,5 @@ S.demo=k0=>{
   }
   const s=n=>K(n)[0];return{W,days,cfg:{streaks:[{id:'s1',name:'No scrolling in bed',start:s(12),best:9},{id:'s2',name:'No sugar on weekdays',start:s(5),best:16}],list:[{id:'l1',t:'Book the flights',d:0},{id:'l2',t:'Renew passport',d:0}],birth:'2000-05-01',wa:[{k:s(30),a:25.6,p:.9},{k:s(2),a:24.9,p:.6}]}};
 };
-if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go&&window.planner)planner.deep(e.data.go)})}
 })();
