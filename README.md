@@ -23,7 +23,7 @@ Press **Make it mine**, or Settings, then **WHOOP, sync and my data**.
 
 On iPhone, install it first and do this inside the installed app. It keeps its own data, separate from Safari.
 
-1. **Bring my data.** In the Claude version: Settings, Copy everything. On the website, press **Paste and bring it in**.
+1. **Bring my data.** In the planner inside Claude, not on the website: Settings, Copy everything. On the website, press **Paste and bring it in**.
 2. **WHOOP, live.** Needs the one-time set-up below.
 3. **Sync between devices.** Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with only *Account permissions, Gists, Read and write*. Use the same token and passphrase on each device.
 

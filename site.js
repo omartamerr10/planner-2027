@@ -62,7 +62,7 @@ window.claude={use:async n=>n==='mcp'?(conf.pass&&conf.whoop?mcp:null):n==='db'?
 const word=()=>{const A='abcdefghjkmnpqrstuvwxyz23456789';let s='';while(s.length<24){const x=crypto.getRandomValues(new Uint8Array(1))[0];if(x<A.length*8)s+=A[x%A.length]}return s.match(/.{6}/g).join('-')};
 document.body.insertAdjacentHTML('beforeend',`<dialog id="siteDlg"><form method="dialog">
 <h3>Make it yours</h3>
-<label>1. Bring my data<textarea class="in" id="sdJ" rows="2" placeholder="In the Claude version: Settings, Copy everything. Paste here."></textarea></label>
+<label>1. Bring my data<textarea class="in" id="sdJ" rows="2" placeholder="From the planner inside Claude: Settings, Copy everything"></textarea></label>
 <div class="sub hide" id="sdH"></div><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn pri" id="sdI">Paste and bring it in</button><button type="button" class="btn" id="sdF">Start empty</button></div>
 <div id="sdR" role="alert" class="hide" style="padding:12px 14px;border-radius:14px;background:rgba(255,207,92,.16);font-size:15px;line-height:1.4"></div>
 <div style="height:1px;background:rgba(255,255,255,.14)"></div>
@@ -78,13 +78,15 @@ D.querySelector('form').addEventListener('submit',e=>e.preventDefault());$('#sdC
 /* always answers, right under the button. Phones like to curl quotes and add text around a paste, so both are undone */
 const say=t=>{const r=$('#sdR');r.textContent=t;r.classList.toggle('hide',!t);if(t)r.scrollIntoView({block:'nearest'})};
 const tidy=v=>{v=v.replace(/[\u200b\ufeff]/g,'');const a=v.indexOf('{'),b=v.lastIndexOf('}');return a<0?'':v.slice(a,b>a?b+1:undefined)};
+const isSample=j=>!!j&&(j.sample===1||(j.W&&j.W.b&&j.W.b.hr===192&&j.cfg&&j.cfg.birth==='2000-05-01'));
 const valid=v=>{try{const j=JSON.parse(v);return j&&j.cfg&&typeof j.days==='object'?j:null}catch(e){return null}};
 $('#sdI').addEventListener('click',async()=>{
   say('');let v=$('#sdJ').value.trim();
   if(!v){try{v=(await navigator.clipboard.readText()).trim()}catch(e){say('This browser would not let me read what you copied. Press and hold the box above, choose Paste, then tap this button again.');$('#sdJ').focus();return}}
-  if(!v){say('Nothing is copied yet. Open the planner in Claude, then Settings, Copy everything. Then come back and tap this again.');return}
+  if(!v){say('Nothing is copied yet. Open the planner inside Claude, not this website. There: Settings, Copy everything. Then come back and tap this again.');return}
   let t=tidy(v),j=valid(t);if(!j){t=t.replace(/[\u201c\u201d]/g,'"');j=valid(t)}
-  if(!j){say(/^\s*\{"v"/.test(v)?'Only part of the copy arrived. Copy everything again and paste it in one go.':'What was pasted is not a planner copy. In the Claude version use Settings, Copy everything.');return}
+  if(!j){say(/^\s*\{"v"/.test(v)?'Only part of the copy arrived. Copy everything again and paste it in one go.':'What was pasted is not a planner copy. In the planner inside Claude use Settings, Copy everything.');return}
+  if(isSample(j)){say('That is the sample data from this website, not yours. Open the planner inside Claude, the one with your real recovery on it, then Settings, Copy everything there.');return}
   try{if(!planner.importAll(t))throw new Error('not accepted')}catch(e){say('The copy arrived but could not be opened: '+e.message);return}
   const n=Object.keys((j.W||{}).d||{}).length;$('#sdJ').value='';D.close();scrollTo(0,0);planner.toast(n?`Your data is in, with ${n} days of WHOOP`:'Your plans are in. That copy had no WHOOP readings: reload the Claude version and copy again');
 });
@@ -97,6 +99,9 @@ $('#sdS').addEventListener('click',async()=>{
   let note='';if(w){try{await readings(true)}catch(e){note=S.why}}
   keep();if(planner.isDemo())planner.fresh();if(t)planner.sync();if(w)planner.whoop();D.close();planner.toast(note?`Saved. ${note}`:'Connected');
 });
+
+/* earlier the sample could be copied and brought in as if it were real. Undo that once; a copy is kept aside */
+S.unsample=()=>{try{const K='planner2027.v1',t=localStorage.getItem(K),j=JSON.parse(t||'null');if(j&&j.W&&j.W.b&&j.W.b.hr===192&&j.cfg&&j.cfg.birth==='2000-05-01'&&!conf.token){localStorage.setItem('planner2027.sample-import',t);localStorage.removeItem(K)}}catch(e){}};
 
 /* ---------- sample data, so a first visit is not an empty page ---------- */
 S.demo=k0=>{

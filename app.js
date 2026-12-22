@@ -1083,12 +1083,14 @@ let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();in
 const drawIcon=()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.beginPath();x.roundRect(12,12,232,232,56);x.clip();let g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#15204f');g.addColorStop(1,'#3a3f86');x.fillStyle=g;x.fillRect(0,0,256,256);g=x.createRadialGradient(128,128,40,128,128,120);g.addColorStop(0,'rgba(95,224,176,.7)');g.addColorStop(1,'rgba(95,224,176,0)');x.fillStyle=g;x.fillRect(0,0,256,256);g=x.createRadialGradient(104,96,6,128,128,74);g.addColorStop(0,'#fff');g.addColorStop(.3,'#8ff5cf');g.addColorStop(.75,'#22b487');g.addColorStop(1,'#0a5548');x.fillStyle=g;x.beginPath();x.arc(128,128,70,0,7);x.fill();return c.toDataURL('image/png')};
 let desk=null,tray=false;
 async function appBits(){
+  $('#bkL').classList.toggle('hide',demo);$('#bkB').classList.toggle('hide',demo);
   const el=$('#getApp'),alone=matchMedia('(display-mode:standalone)').matches||navigator.standalone;let h='';
   if(window.SITE){const ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     h=(alone?'<div class="sub">You are in the installed app.</div>':instEv?'<button type="button" class="btn" data-a="inst">Install as an app</button>':ios?'<div class="sub">On iPhone: tap Share in Safari, then Add to Home Screen.</div>':'<div class="sub">In Chrome or Edge, use the install icon in the address bar. In Safari on Mac: File, Add to Dock.</div>')+'<button type="button" class="btn" data-a="setup">WHOOP, sync and my data</button>'}
   else{try{desk=desk||(window.claude&&claude.use?await claude.use('desktop'):null)}catch(e){}
     if(desk&&desk.window){desk.app.dock.setIcon(drawIcon()).catch(()=>{});h=`<button type="button" class="btn" data-a="tray">${tray?'Hide recovery from the menu bar':'Show recovery in the menu bar'}</button>`}
     else{let s=null;try{s=desk&&desk.install?await desk.install.state():null}catch(e){}h=s==='available'?'<button type="button" class="btn" data-a="dinst">Install as a desktop app</button>':s==='installed'?'<button type="button" class="btn" data-a="dopen">Open the desktop app</button>':'<div class="sub">Open this in the Claude desktop app to install it with its own window and icon.</div>'}}
+  if(!window.SITE)h+='<a class="btn" style="color:inherit;text-decoration:none" href="https://omartamerr10.github.io/planner-2027/" target="_blank" rel="noopener">Open my website</a>';
   el.innerHTML=h;
 }
 async function setTray(){const w=wd(tK()),nx=eventsOn(tK()).filter(e=>e.start!=null&&e.start>logM()).slice(0,4);await desk.tray.set({icon:drawIcon(),iconIsTemplate:false,title:w.r!=null?w.r+'%':'',toolTip:w.r!=null?`Recovery ${w.r}%`:'2027 planner',menu:[{label:w.r!=null?`Recovery ${w.r}%${w.s?`, slept ${w.s.h.toFixed(1)}h`:''}`:'No reading yet',enabled:false},...nx.map(e=>({label:`${fmtT(e.start)}  ${e.title}`,enabled:false})),{type:'separator'},{label:'Add a glass of water',click:()=>setWater(1)},{label:'Open planner',click:()=>desk.window.show()}]})}
@@ -1104,8 +1106,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
 let rsW=innerWidth;addEventListener('resize',()=>{if((innerWidth<700)!==(rsW<700))renderCal();rsW=innerWidth});
 const onScroll=()=>$('#topbar').classList.toggle('solid',scrollY>40);addEventListener('scroll',onScroll,{passive:true});onScroll();
 /* what the website shell and the settings sheet talk to */
-const setDemo=d=>{demo=!!d;$('#demoB').classList.toggle('hide',!demo);if(d){W=fixW(d.W);for(const k in d.days)days[k]=fixDay(d.days[k]);if(d.cfg)cfg=fixCfg({...cfg,...d.cfg})}else{W=fixW({});for(const k in days)delete days[k];cfg=DEF()}selGoal=null;sel=null};
-const exportAll=()=>JSON.stringify({v:2,cfg,days,W});
+const setDemo=d=>{demo=!!d;setTimeout(appBits,0);$('#demoB').classList.toggle('hide',!demo);if(d){W=fixW(d.W);for(const k in d.days)days[k]=fixDay(d.days[k]);if(d.cfg)cfg=fixCfg({...cfg,...d.cfg})}else{W=fixW({});for(const k in days)delete days[k];cfg=DEF()}selGoal=null;sel=null};
+const exportAll=()=>JSON.stringify({v:2,from:window.SITE?'site':'claude',...(demo?{sample:1}:{}),cfg,days,W});
 function importAll(txt){
   let j;try{j=JSON.parse(txt)}catch(e){return false}if(!j||typeof j!=='object'||!j.cfg||typeof j.days!=='object')return false;
   if(demo)setDemo(null);const now=Date.now();cfg=fixCfg({...j.cfg,t:now});dirty.add('cfg');for(const k in j.days)if(isD(k)){days[k]=fixDay({...j.days[k],t:now});dirty.add('d'+k)}
@@ -1115,7 +1117,7 @@ function importAll(txt){
 window.planner={importAll,exportAll,fresh:()=>{setDemo(null);mutCfg(()=>{});renderAll()},whoop:()=>{mcp=null;wTry=0;loadWhoop(true)},sync:()=>initDb(),toast,isDemo:()=>demo};
 $('#mineB').addEventListener('click',()=>window.SITE&&SITE.setup());
 function start(data){
-  loadLocal();if(window.SITE&&!cfg.t&&!W.t&&!Object.keys(days).length)setDemo(SITE.demo(tK()));if(data&&typeof data.dump==='string')$('#dump').value=data.dump;if(data&&typeof data.li==='string')$('#liIn').value=data.li;
+  if(window.SITE)SITE.unsample();loadLocal();if(window.SITE&&!cfg.t&&!W.t&&!Object.keys(days).length)setDemo(SITE.demo(tK()));if(data&&typeof data.dump==='string')$('#dump').value=data.dump;if(data&&typeof data.li==='string')$('#liIn').value=data.li;
   renderPrev();renderAll();const hv=location.hash.slice(1);navMark();if(VIEWS.includes(hv))go(hv,false);setSync();sizeGL();flatCore();requestAnimationFrame(loop);
   window.claude?.hot?.snapshot?.(()=>({dump:$('#dump').value,li:$('#liIn').value}));
   initDb();setTimeout(()=>loadWhoop(false),500);appBits();

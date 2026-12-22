@@ -283,8 +283,8 @@ select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%
   <label>My day ends at<select class="in" id="sRoll"><option value="0">Midnight</option><option value="2">2am</option><option value="3">3am</option><option value="4">4am</option><option value="5">5am</option><option value="6">6am</option></select></label>
   <div class="sub">Until then, late night ticks still count for the day before.</div>
   <div id="getApp" style="display:flex;flex-wrap:wrap;gap:8px"></div>
-  <label>Backup<textarea class="in" id="sJson" rows="3" placeholder="Paste a backup here to restore it"></textarea></label>
-  <div class="dfoot"><div class="l"><button type="button" class="btn sm" id="sCopy">Copy everything</button><button type="button" class="btn sm" id="sLoad">Restore</button></div><button type="button" class="btn" id="sCancel">Cancel</button><button class="btn pri">Save</button></div>
+  <label id="bkL">Copy or restore<textarea class="in" id="sJson" rows="3" placeholder="Paste a backup here to restore it"></textarea></label>
+  <div class="dfoot"><div class="l" id="bkB"><button type="button" class="btn sm" id="sCopy">Copy everything</button><button type="button" class="btn sm" id="sLoad">Restore</button></div><button type="button" class="btn" id="sCancel">Cancel</button><button class="btn pri">Save</button></div>
   <div class="sub" id="sInfo"></div>
 </form></dialog>
 
