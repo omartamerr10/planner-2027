@@ -129,6 +129,7 @@ h2{margin:0;font:500 clamp(26px,3.2vw,38px)/1.1 var(--big);letter-spacing:-.03em
 </style>
 <section class="panel ask" id="ask" aria-live="polite"></section>
 <section class="panel one" id="oneP"></section>
+<section class="panel supT hide" id="supT" aria-label="Supplements today"></section>
 <section class="dump" id="dumpSec"><div class="panel">
   <div><label for="dump" class="vh">Plans, one per line</label><textarea id="dump" class="in" rows="1" placeholder="What's on your mind? gym tomorrow 8pm, call Mom sat 5pm, buy eggs"></textarea></div>
   <button class="btn pri" id="sortBtn">Sort it</button>
@@ -228,6 +229,17 @@ h2{margin:0;font:500 clamp(26px,3.2vw,38px)/1.1 var(--big);letter-spacing:-.03em
 </div>
 <div class="panel" style="margin-bottom:16px"><div class="ph"><h3 id="ctT">Last 30 days on court and in the gym</h3></div><div class="quad" id="court"></div></div>
 <div class="panel"><div class="ph"><h3>Personal bests</h3><span class="sub">tap one to go to that day</span></div><div class="recs" id="recs"></div></div>
+
+<style>
+.supc{height:330px;padding:0!important}.supc canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:pan-y}.supc .ph{position:relative;margin:22px 22px 0;pointer-events:none}.supc .ph .btn{pointer-events:auto}
+.sur{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;padding:12px 0}.sur b{font-weight:600;font-size:17px;grid-area:1/1;overflow-wrap:anywhere}.sur span{font-size:14px;color:var(--mute);grid-area:2/1}.sur .btn{grid-row:1/3;grid-column:2}.sur .btn.ghost{grid-column:3}.sur .btn.on{background:var(--mint);color:#0b2a20}.sg{grid-column:1/-1;display:grid;grid-template-columns:repeat(28,minmax(0,1fr));gap:3px;margin-top:8px}.sg i{height:14px;border-radius:4px;background:rgba(255,255,255,.12)}.sg i.on{background:var(--c)}
+.rcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.rcs details{border-radius:22px;background:var(--sheen),rgba(255,255,255,.05);box-shadow:var(--edge);padding:16px;align-self:start}.rcs summary{list-style:none;cursor:pointer;display:grid;gap:7px}.rcs summary::-webkit-details-marker{display:none}.rcs em{font-style:normal;justify-self:start;font-size:13px;font-weight:700;color:#10131f;background:var(--c);padding:2px 10px;border-radius:9px}.rcs b{font:500 20px/1.2 var(--big);letter-spacing:-.04em}.rcs summary span{color:var(--ink);font-size:15px;line-height:1.4}.rcs dl{margin:12px 0;display:grid;gap:8px;font-size:15px;line-height:1.4}.rcs dt{color:var(--mute);font-size:13px}.rcs dd{margin:0}.rcs a{color:inherit}
+.supT{margin-top:16px;display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:14px 18px!important}.supT>b{font-weight:600;flex:1 1 150px}.supT .pill{min-height:46px;padding:0 15px;border:0;border-radius:16px;background:var(--sheen),rgba(255,255,255,.07);box-shadow:var(--edge);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:9px;transition:transform .2s cubic-bezier(.3,1.7,.5,1),background .25s}.supT .pill:active{transform:scale(.94)}.supT .pill i{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--dim);display:grid;place-items:center}.supT .pill.on{background:var(--mint);color:#0b2a20}.supT .pill.on i{box-shadow:none;background:#0b2a20}.supT .pill.on i::after{content:"";width:9px;height:4px;border:2.2px solid var(--mint);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+@media(max-width:900px){.rcs{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="sect" id="supS"><div><h2>Supplements</h2><p>What you take, and what is worth it for you. Food, sleep and training come first.</p></div></div>
+<div class="g2"><div class="panel supc c5"><canvas id="cSup" role="img" aria-label="A tub for each supplement. Tap one when you have taken it."></canvas><div class="ph"><h3 id="suT">Your shelf</h3><button class="btn sm" id="suA">Add</button></div></div><div class="panel c7"><div id="suL"></div></div></div>
+<div class="panel" style="margin-bottom:16px"><div class="ph"><h3>Worth it for you?</h3><span class="sub">tap a card to open it</span></div><div class="rcs" id="suR"></div><p class="sub" style="margin:16px 0 0">General information, not medical advice. If you take medicine, or have kidney, liver or heart trouble, ask a doctor or pharmacist first. If your league tests for doping, buy only batch-tested products, such as Informed Sport or NSF Certified for Sport.</p></div>
 
 </div></section>
 <section class="view" id="v-life" aria-label="Life"><div class="wrap vtop">

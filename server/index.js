@@ -155,7 +155,7 @@ export class Planner extends DurableObject {
     if (!(await this.s.list({ prefix: 'sub:', limit: 1 })).size) return; const v = await this.view(); if (!v.cfg) return;
     const L = due(v); if (!L.length) return; const ids = { ...v.sent };
     for (const k in ids) if (v.now - ids[k] > 9 * DAY && !/^(streak|win):/.test(k)) delete ids[k];
-    for (const x of L) { ids[x.id] = v.now; if (x.also) ids[x.also] = v.now; } await this.s.put('sent', { ids, last: v.now }); // written before sending: better to miss one than to repeat it all night
+    for (const x of L) { ids[x.id] = v.now; for (const k of [].concat(x.also || [])) ids[k] = v.now; } await this.s.put('sent', { ids, last: v.now }); // written before sending: better to miss one than to repeat it all night
     for (const x of L) await this.tell(x);
   }
   async state(me) {

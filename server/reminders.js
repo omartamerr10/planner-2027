@@ -1,5 +1,5 @@
 // Decides what to say and when. Pure: give it a moment and the data, it returns the messages that are due.
-export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1 }, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
+export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1, sup: 1 }, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
 export const prefs = cfg => { const n = (cfg && cfg.n) || {}; return { ...DEF, ...n, on: { ...DEF.on, ...(n.on || {}) } }; };
 const pad = n => String(n).padStart(2, '0');
 const addK = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -58,6 +58,12 @@ export function due(s) {
   // the daily question, once more four hours later if it is still open
   const asleep = s.whoop === 'ok' && !rec && lm < up(N.ask) + 90; // up later than usual: wait for the morning reading
   if (on('ask') && unplanned && !asleep && !out.length) { if (at(N.ask, 180)) add(`ask:${day}`, 'Training today?', ask, 'ask', { ttl: 10800, actions: A }); else if (lm >= up(N.ask) + 240 && lm < up(N.ask) + 360) add(`ask2:${day}`, 'Still open: training today?', ask, 'ask', { ttl: 7200, actions: A }); }
+  // supplements that share an hour share one message; asked once more four hours later
+  if (on('sup') && !out.length && !busy) {
+    const open = (cfg.sup || []).filter(x => x.m != null && !(d.sp || {})[x.id] && (x.w !== 't' || plan.some(e => e.k === day) || v.trained(day)));
+    for (const [tag, add2, win] of [['sup', 0, 150], ['sup2', 240, 120]]) { const at2 = (x, early) => lm >= up(x.m) + add2 - early && lm < up(x.m) + add2 + win && !was(`${tag}:${day}:${x.id}`); if (out.length || !open.some(x => at2(x, 0))) continue; const L = open.filter(x => at2(x, 30));
+      const n = L.map(x => x.n).join(', '); add(`${tag}:${day}:${L[0].id}`, tag === 'sup' ? `${n}: taken?` : `Still open: ${n}`, `${L.length === 1 && L[0].d ? `${L[0].d}. ` : ''}Tap to tick it off.`, 'supp', { ttl: 7200, also: L.slice(1).map(x => `${tag}:${day}:${x.id}`) }); }
+  }
   if (on('eve') && at(N.eve)) { const L = (cfg.habits || []).filter(h => !(d.h || {})[h.id]).map(h => h.name), mood = !d.mood; if (L.length || mood) add(`eve:${day}`, L.length ? `${L.length} habit${L.length > 1 ? 's' : ''} left today` : 'How did today feel?', `${L.slice(0, 3).join(', ')}${L.length > 3 ? ` and ${L.length - 3} more` : ''}${L.length ? '. ' : ''}${d.one && d.one.t && !d.one.d ? `Still open: ${d.one.t}. ` : ''}${mood ? 'Log your mood and close the day.' : ''}`.trim(), L.length ? 'habits' : 'close', { ttl: 5400 }); }
   if (on('week') && (dow(day) - set.ws + 7) % 7 === 6 && at(N.eve - 150, 90)) { const R = v.week.map(k => (w.rec[k] || {}).recovery_score).filter(x => x != null); add(`week:${day}`, `Your week: ${v.done} of ${set.train} sessions`, `${R.length ? `Recovery averaged ${Math.round(R.reduce((a, b) => a + b, 0) / R.length)}%. ` : ''}Ten minutes now to plan the next one.`, 'week', { ttl: 10800 }); }
   // the rest wait their turn: never on top of another one, never during training
@@ -73,6 +79,7 @@ export function due(s) {
   }
   if (on('load') && rec && rec.recovery_score < 34 && ((w.strain[day] || {}).strain || 0) >= 12) nag(`load:${day}`, 'Big day on a low recovery', `Strain is already ${w.strain[day].strain.toFixed(1)}. Keep the rest of today easy.`, 'body');
   if (on('age') && dow(day) === 0 && at(780, 240) && !(cfg.wa || []).some(x => x.k >= day)) nag(`age:${day}`, 'New WHOOP Age today', 'Copy the two numbers from WHOOP, Healthspan.', 'body', { ttl: 14400 });
+  for (const x of cfg.sup || []) if (on('sup') && x.left != null && x.left <= 7 && x.of > 7 && lm >= start + 240) nag(`low:${x.id}:${x.of}:${Math.floor(Date.parse(day) / 864e5 / 10)}`, x.left ? `${x.n}: ${x.left} servings left` : `${x.n} is empty`, 'Time to order the next one. Update the number when it arrives.', 'shelf', { ttl: 28800 });
   for (const p of cfg.ppl || []) if (on('ppl') && p.b && day.slice(5) === p.b && lm >= start + 30) nag(`bday:${p.id}:${day}`, `${p.n} has a birthday today`, 'Call, do not text.', 'people', { ttl: 28800 });
   if (on('ppl') && lm >= start + 300 && lm < start + 540 && !Object.keys(s.sent).some(k => k.startsWith(`ppl:${day}`))) { const L = (cfg.ppl || []).filter(p => p.l).map(p => ({ ...p, n2: Math.round((Date.parse(day) - Date.parse(p.l)) / 864e5) })).filter(p => p.n2 > p.e && !Object.keys(s.sent).some(k => k.startsWith('ppl:') && k.endsWith(`:${p.id}`) && s.now - s.sent[k] < 3 * 864e5)).sort((a, b) => b.n2 / b.e - a.n2 / a.e); if (L[0]) nag(`ppl:${day}:${L[0].id}`, `Call ${L[0].n}?`, `${L[0].n2} days since you talked. Five minutes is enough.`, 'people', { ttl: 14400 }); }
   if (on('life') && lm >= start + 200 && lm < start + 480) {
@@ -92,6 +99,7 @@ export function ahead(s) {
   const v = look(s), { N, d, lm, c, up, T, evs, lights, day } = v, L = [], put = (m, t) => { if (m > lm) L.push({ m, at: T(m), t }); }, off = c.k === day ? 0 : 1440;
   if (N.on.ask && !d.tp && !v.trained(day)) put(up(N.ask), 'Training today?');
   for (const e of evs) { if (e.done || e.in <= 0) continue; const m = lm + e.in; if (m >= 1440 + v.set.roll * 60) continue; if (isTrain(e) ? N.on.pre : N.on.evt) put(m - (isTrain(e) ? N.lead : N.evt), `${e.title} at ${T(e.start)}`); }
+  if (N.on.sup) for (const x of v.cfg.sup || []) if (x.m != null && x.w !== 't' && !(d.sp || {})[x.id]) put(up(x.m), x.n);
   if (N.on.prot && (d.protein || 0) < v.set.protein * .8) put(up(N.prot), 'Protein check');
   if (N.on.eve) put(up(N.eve), 'Habits and mood');
   if (N.on.bed && lights != null) put(lights - 45, `Wind down, lights out ${T(lights)}`);

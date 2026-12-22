@@ -43,6 +43,7 @@ Every later device needs only the address and the password. Updates never ask fo
 | After training | seconds after WHOOP has the workout |
 | Morning recovery | when WHOOP has scored the night |
 | Plans | 10 minutes before each one |
+| Supplements | at the time you set, once more if missed, and when a pack runs low |
 | Water, protein | only when behind |
 | Focus candle | when it has burned down |
 | Your people | when someone is drifting, and on birthdays |
