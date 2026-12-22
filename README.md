@@ -2,6 +2,8 @@
 
 A living glass planner for your day, body and year. A core that breathes and beats at your own WHOOP numbers, a tank to fill, a bar to load, a goal to score in, a jar for good things. It asks if you train today and reminds you an hour before.
 
+**Life** covers the rest: a flower with eight petals (sleep, move, food, calm, people, focus, growth, joy), a focus candle, a place to put worries down, people who drift away when you do not talk, an evening close-out, a bookshelf and what goes with your better moods.
+
 **Open it: https://omartamerr10.github.io/planner-2027/**
 
 It starts with sample data. Yours never goes in this repository.
@@ -42,6 +44,9 @@ Every later device needs only the address and the password. Updates never ask fo
 | Morning recovery | when WHOOP has scored the night |
 | Plans | 10 minutes before each one |
 | Water, protein | only when behind |
+| Focus candle | when it has burned down |
+| Your people | when someone is drifting, and on birthdays |
+| For your mind | one small idea for the area you left alone |
 | Habits and mood, wind down | evening, from your own sleep hours |
 | Weekly review, wins, WHOOP Age, red-day strain, WHOOP not syncing | when they apply |
 
@@ -56,6 +61,7 @@ WHOOP calls the server when a sleep, recovery or workout is ready. The server al
 - The code is public. The data is not in it.
 - Your plans, habits and WHOOP readings are stored in your browser and in your own Cloudflare account, readable by you and by nobody without the password.
 - The password never leaves your device. The server sees only a value derived from it, and stops guessing after eight wrong tries.
+- What you type under *Put it down* is never stored or sent. Only a count is kept.
 - Notifications are encrypted on the way to your phone. They can show health numbers on the lock screen: hide previews in your phone settings if you mind.
 - Forgot the password? Delete the Worker, import it again, and connect a device that still has the data.
 
