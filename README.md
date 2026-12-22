@@ -54,7 +54,7 @@ Each has a switch and most have a time. Quiet hours hold everything back except 
 
 ## How WHOOP stays fresh
 
-WHOOP calls the server when a sleep, recovery or workout is ready. The server also checks every ten minutes for day strain, and again when you open the planner. The first connection brings in about a year of history. WHOOP Age is not in WHOOP's API, so it is typed in once a week.
+WHOOP calls the server when a sleep, recovery or workout is ready. The server also checks every ten minutes for day strain, and again when you open the planner. The first connection brings in your whole WHOOP history, and the server keeps it even if your membership ends. WHOOP Age is not in WHOOP's API, so it is typed in once a week.
 
 ## What is private
 

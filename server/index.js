@@ -120,9 +120,9 @@ export class Planner extends DurableObject {
       const got = { recovery: await this.all('/recovery', from, to), sleep: await this.all('/activity/sleep', from, to), cycles: await this.all('/cycle', from, to), workouts: await this.all('/activity/workout', from, to) }; n = got.cycles.length + got.sleep.length;
       const w = await this.data(), was = JSON.stringify({ ...w, at: 0 }); merge(w, got, from, to || now + DAY);
       if (days && (!w.body || now - (w.body.at || 0) > DAY)) { const b = await this.get('/user/measurement/body'); if (b.max_heart_rate) w.body = { height_cm: b.height_meter && Math.round(b.height_meter * 100), weight_kg: b.weight_kilogram, max_heart_rate: b.max_heart_rate, at: now }; }
-      const old = new Date(now - 420 * DAY).toISOString().slice(0, 10); for (const g of ['rec', 'sleep', 'strain', 'wo']) for (const k in w[g]) if (w[g][k].date < old) delete w[g][k]; for (const k in w.cyc) if (w.cyc[k] < old) delete w.cyc[k];
       const changed = JSON.stringify({ ...w, at: 0 }) !== was; if (days) w.at = now; if (changed) await this.s.put('wdata', w);
-      const q = { ...((await this.s.get('wmeta')) || {}), state: 'ok', seen: now, tries: 0, ...(changed || !m.at ? { at: now } : {}) }; if (!days) { q.fill = n && from > now - 400 * DAY ? from : 0; } await this.s.put('wmeta', q);
+      // three empty stretches of 50 days in a row: that was the beginning
+      const q = { ...((await this.s.get('wmeta')) || {}), state: 'ok', seen: now, tries: 0, ...(changed || !m.at ? { at: now } : {}) }; if (!days) { q.dry = n ? 0 : (q.dry || 0) + 1; q.fill = q.dry < 3 && from > now - 2400 * DAY ? from : 0; if (!q.fill) q.full = 1; } await this.s.put('wmeta', q);
     } catch (e) { const q = (await this.s.get('wmeta')) || {}; await this.s.put('wmeta', { ...q, state: e.code === 'auth' ? 'auth' : q.state, seen: now, tries: (q.tries || 0) + 1, why: e.message }); throw e; }
   }
   async hook(req) {
@@ -140,6 +140,7 @@ export class Planner extends DurableObject {
     try {
       const m = await this.s.get('wmeta'), poke = await this.s.get('poke');
       if (m && m.state === 'ok') {
+        if (!m.fill && !m.full && m.seen) { m.fill = Math.min(now - 3 * DAY, ...Object.keys((await this.data()).rec).map(k => Date.parse(k))); await this.s.put('wmeta', m); } // an earlier version stopped after a year
         const gap = [10, 1, 3, 10, 30][Math.min(4, m.tries || 0)] * MIN;
         if (poke || !m.seen || now - m.seen >= gap) { await this.s.delete('poke'); await this.read(m.seen && !(now - m.seen > DAY) ? 3 : 8); } else if (m.fill) await this.read(0);
       }
@@ -148,7 +149,7 @@ export class Planner extends DurableObject {
   }
   async view() {
     const c = clock(this.now(), await this.s.get('tz')), ks = Array.from({ length: 11 }, (_, i) => new Date(Date.parse(c.k) + (i - 9) * DAY).toISOString().slice(0, 10)), got = await this.s.get(['doc:cfg', ...ks.map(k => 'doc:d' + k)]), g = id => (got.get('doc:' + id) || {}).d, m = (await this.s.get('wmeta')) || {}, log = (await this.s.get('sent')) || { ids: {}, last: 0 };
-    return { now: this.now(), tz: await this.s.get('tz'), cfg: g('cfg'), day: k => g('d' + k), w: await this.data(), whoop: m.state || 'none', sent: log.ids, last: log.last };
+    return { now: this.now(), tz: await this.s.get('tz'), cfg: g('cfg'), day: k => g('d' + k), w: await this.data(), whoop: m.state || 'none', wAt: m.at || 0, sent: log.ids, last: log.last };
   }
   async remind() {
     if (!(await this.s.list({ prefix: 'sub:', limit: 1 })).size) return; const v = await this.view(); if (!v.cfg) return;

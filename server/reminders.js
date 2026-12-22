@@ -63,8 +63,10 @@ export function due(s) {
   // the rest wait their turn: never on top of another one, never during training
   if (out.length || busy || s.now - (s.last || 0) < 20 * 6e4) return out;
   const nag = (...a) => { if (!out.length) add(...a); }, used = f => [1, 2, 3].some(i => f(v.D(new Date(Date.parse(day) - i * 864e5).toISOString().slice(0, 10)))), start = up(q1), end = Math.max(start + 600, up(N.eve));
-  if (s.whoop === 'auth') nag(`auth:${day}`, 'WHOOP needs you to sign in again', 'Open Alerts in the planner and press Connect WHOOP.', 'alerts', { ttl: 43200 });
-  if (on('stale') && s.whoop === 'ok' && !rec && lm >= start + 180 && lm < start + 420) nag(`stale:${day}`, 'No recovery from WHOOP yet', 'Open the WHOOP app for a moment so your band can sync.', 'today', { ttl: 7200 });
+  // quiet after a few days, for when a membership has simply ended
+  const lately = !s.wAt || s.now - s.wAt < 4 * 864e5;
+  if (s.whoop === 'auth' && lately) nag(`auth:${day}`, 'WHOOP needs you to sign in again', 'Open Alerts in the planner and press Connect WHOOP.', 'alerts', { ttl: 43200 });
+  if (on('stale') && s.whoop === 'ok' && lately && !rec && lm >= start + 180 && lm < start + 420) nag(`stale:${day}`, 'No recovery from WHOOP yet', 'Open the WHOOP app for a moment so your band can sync.', 'today', { ttl: 7200 });
   if (on('win')) {
     if (v.done >= set.train) nag(`win:${v.week[v.week.length - 1]}`, 'Weekly goal won', `${v.done} of ${set.train} sessions. Anything more is extra.`, 'today', { ttl: 14400 });
     for (const x of cfg.streaks || []) { const n = x.start ? Math.round((Date.parse(day) - Date.parse(x.start)) / 864e5) : 0; if ([7, 14, 21, 30, 50, 75, 100, 150, 200, 300, 365].includes(n) && lm >= start + 120) nag(`streak:${x.id}:${x.start}:${n}`, `${n} days: ${x.name}`, 'Keep it alive today.', 'habits', { ttl: 14400 }); }

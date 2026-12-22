@@ -1291,7 +1291,7 @@ async function loadWhoop(force){
   }
   if(!err&&(!W.b||Date.now()-(W.b.at||0)>6048e5))try{const b=(pay(await mcp.callTool(SRV,'whoop_get_profile',{},{cache:{staleTime:864e5,gcTime:864e5}})).body)||{};if(b.max_heart_rate){W.b={hr:R1(b.max_heart_rate,0),at:Date.now()};W.t=Date.now();markDirty('whoop')}}catch(e){}
   const c=err&&err.code,busy=err&&/busy|rate|wait a minute|too many/i.test(err.message||'');
-  if(got){W.at=Date.now();if(JSON.stringify([W.d,W.wo])!==before){for(const q of[W.d,W.wo])for(const k of Object.keys(q).sort().slice(0,-420))delete q[k];W.t=Date.now();markDirty('whoop')}else saveLocal()}
+  if(got){W.at=Date.now();if(JSON.stringify([W.d,W.wo])!==before){for(const q of[W.d,W.wo])for(const k of Object.keys(q).sort().slice(0,window.SITE?-2400:-420))delete q[k];W.t=Date.now();markDirty('whoop')}else saveLocal()}
   wState=!err?'ok':busy||c==='server_unavailable'?'busy':c==='needs_reauth'?'auth':c==='approval_required'?'ask':['server_not_connected','server_not_found','selection_required'].includes(c)?'conn':['not_in_manifest','blocked_by_policy','not_granted','capability_disabled'].includes(c)?'deny':'err';
   wBusy=false;if(wState==='ok'){wTry=0;tuneN()}else if(wState==='busy'&&wTry<2){wTry++;wT=setTimeout(()=>loadWhoop(false),75000)}
   renderAll();
