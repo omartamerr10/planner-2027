@@ -349,7 +349,10 @@ ticks.push((dt)=>{
   orb.en=lerp(orb.en,breathe?.12:clamp((d.x||0)/14,.12,1),e);orb.fill=lerp(orb.fill,dayScore(k)||0,e);
   if(!RM){orb.ph+=dt*rr/60;orb.hb+=dt*hr/60}
   /* keep it smooth on slower phones: fewer pixels first, then glass without live blur */
-  if(dt<.039){orb.acc+=dt;orb.n++}if(orb.n>=60){const a=orb.acc/orb.n;orb.acc=orb.n=0;if(a>.0235&&!window.__still){if(orb.scale>.5){orb.scale*=.8;sizeGL()}else document.documentElement.classList.add('lite')}}
+  const now=performance.now(),raw=(now-(orb.last||now))/1000;orb.last=now;if(raw>0&&raw<.25){orb.acc+=raw;orb.n++}
+  if(orb.n>=60){const a=orb.acc/orb.n;orb.acc=orb.n=0;
+    if(orb.tried&&a>orb.was*.93&&a<.037){orb.cap=true;orb.scale=orb.full;orb.tried=false;sizeGL()} /* fewer pixels changed nothing: Low Power Mode, so keep it pretty */
+    else if(a>(orb.cap?.045:.0235)&&!window.__still){if(orb.scale>.5){orb.full=orb.tried?orb.full:orb.scale;orb.was=a;orb.tried=true;orb.scale*=.8;sizeGL()}else if(a>.042)document.documentElement.classList.add('lite')}else orb.tried=false}
   dimNow=lerp(dimNow,view!=='today'?1:clamp(scrollY/600,0,1),e);
   if(skyG.U&&(++skyN%(orb.scale<.6?3:2)===0||RM)){const g=skyG.g,U=skyG.U;g.uniform2f(U.R,skyG.cv.width,skyG.cv.height);g.uniform1f(U.t,T%2000);g.uniform1f(U.night,orb.night);g.uniform1f(U.en,orb.en);g.uniform1f(U.dim,dimNow);g.uniform3fv(U.B,orb.pal[1]);g.uniform3fv(U.D,orb.pal[2]);g.uniform3fv(U.top,orb.sky[0]);g.uniform3fv(U.mid,orb.sky[1]);g.uniform3fv(U.bot,orb.sky[2]);g.drawArrays(g.TRIANGLES,0,3)}
   if(!orb.vis||view!=='today')return;
@@ -380,7 +383,10 @@ function go(v,push=true){
   if(push)try{history.replaceState(null,'','#'+v)}catch(e){}plink(VIEWS.indexOf(v)*2+2,'triangle',.05,.2);
   if(v==='week'){renderCal();if(!scrolls.w){scrolls.w=1;scrollCal()}}if(v==='year')renderGoals();if(v==='body')renderBody();if(v==='today'){sizeGL();renderHero()}
 }
-const navMark=()=>document.querySelectorAll('.nav a,.dock a').forEach(a=>{const on=a.getAttribute('href')==='#'+view;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+const navMark=()=>{lensTo(VIEWS.indexOf(view));document.querySelectorAll('.nav a,.dock a').forEach(a=>{const on=a.getAttribute('href')==='#'+view;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')})};
+/* the glass lens under the active icon: stretches like a drop while it travels */
+let lensX=null;
+const lensTo=n=>{const l=$('#lens'),x=n*74,from=lensX;lensX=x;l.style.transform=`translateX(${x}px)`;if(from==null||from===x||RM||!l.animate)return;const far=Math.abs(x-from)/74;l.animate([{transform:`translateX(${from}px) scale(1,1)`},{transform:`translateX(${(from+x)/2}px) scale(${1.12+far*.16},.84)`,offset:.42},{transform:`translateX(${x+(x>from?5:-5)}px) scale(.95,1.05)`,offset:.76},{transform:`translateX(${x}px) scale(1,1)`}],{duration:430+far*60,easing:'cubic-bezier(.3,.7,.3,1)'})};
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const v=a.getAttribute('href').slice(1);if(v===view)scrollTo({top:0,behavior:RM?'auto':'smooth'});else go(v)});
 addEventListener('hashchange',()=>go(location.hash.slice(1),false));
 /* light follows the pointer across the glass */
