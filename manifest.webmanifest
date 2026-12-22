@@ -1,0 +1,21 @@
+{
+  "name": "2027 planner",
+  "short_name": "Planner",
+  "description": "A living glass planner for your day, body and year.",
+  "id": "/planner-2027/",
+  "start_url": "/planner-2027/",
+  "scope": "/planner-2027/",
+  "display": "standalone",
+  "background_color": "#0b0f1e",
+  "theme_color": "#0b0f1e",
+  "categories": ["productivity", "health", "lifestyle"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Body", "url": "/planner-2027/#body" },
+    { "name": "Week", "url": "/planner-2027/#week" }
+  ]
+}
