@@ -63,7 +63,8 @@ const word=()=>{const A='abcdefghjkmnpqrstuvwxyz23456789';let s='';while(s.lengt
 document.body.insertAdjacentHTML('beforeend',`<dialog id="siteDlg"><form method="dialog">
 <h3>Make it yours</h3>
 <label>1. Bring my data<textarea class="in" id="sdJ" rows="2" placeholder="In the Claude version: Settings, Copy everything. Paste here."></textarea></label>
-<div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn pri" id="sdI">Bring it in</button><button type="button" class="btn" id="sdF">Start empty</button></div>
+<div class="sub hide" id="sdH"></div><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn pri" id="sdI">Paste and bring it in</button><button type="button" class="btn" id="sdF">Start empty</button></div>
+<div id="sdR" role="alert" class="hide" style="padding:12px 14px;border-radius:14px;background:rgba(255,207,92,.16);font-size:15px;line-height:1.4"></div>
 <div style="height:1px;background:rgba(255,255,255,.14)"></div>
 <label>2. Passphrase, for WHOOP and sync<div class="row"><input class="in" id="sdP" type="password" autocomplete="current-password" placeholder="12 characters or more"><button type="button" class="btn" id="sdG">Make one</button></div></label>
 <label class="chk"><input type="checkbox" id="sdW"> Read WHOOP on this device</label>
@@ -71,9 +72,22 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="siteDlg"><form method=
 <div class="sub" id="sdM" role="status">Everything is encrypted with the passphrase before it leaves this device. <a href="https://github.com/${REPO}#readme" target="_blank" rel="noopener" style="color:inherit">Step by step guide</a></div>
 <div class="dfoot"><button type="button" class="btn" id="sdC">Close</button><button type="button" class="btn pri" id="sdS">Save and connect</button></div></form></dialog>`);
 const D=$('#siteDlg'),msg=t=>{$('#sdM').textContent=t};
-S.setup=()=>{$('#sdP').value=conf.pass||'';$('#sdT').value=conf.token||'';$('#sdW').checked=conf.whoop!==false;D.showModal()};
+S.setup=()=>{$('#sdP').value=conf.pass||'';$('#sdT').value=conf.token||'';$('#sdW').checked=conf.whoop!==false;say('');
+  const ios=/iPhone|iPad/.test(navigator.userAgent),app=matchMedia('(display-mode:standalone)').matches||navigator.standalone,h=$('#sdH');h.classList.toggle('hide',!ios||!!app);h.textContent='On iPhone, first tap Share, Add to Home Screen, and open it from there. The installed app keeps its own data, so bring yours in there.';D.showModal();D.scrollTop=0};
 D.querySelector('form').addEventListener('submit',e=>e.preventDefault());$('#sdC').addEventListener('click',()=>D.close());
-$('#sdI').addEventListener('click',()=>{const v=$('#sdJ').value.trim();if(!v){$('#sdJ').focus();return}if(planner.importAll(v)){$('#sdJ').value='';D.close();planner.toast('Your data is in')}else msg('That does not look like a full copy. Use Copy everything and paste all of it.')});
+/* always answers, right under the button. Phones like to curl quotes and add text around a paste, so both are undone */
+const say=t=>{const r=$('#sdR');r.textContent=t;r.classList.toggle('hide',!t);if(t)r.scrollIntoView({block:'nearest'})};
+const tidy=v=>{v=v.replace(/[\u200b\ufeff]/g,'');const a=v.indexOf('{'),b=v.lastIndexOf('}');return a<0?'':v.slice(a,b>a?b+1:undefined)};
+const valid=v=>{try{const j=JSON.parse(v);return j&&j.cfg&&typeof j.days==='object'?j:null}catch(e){return null}};
+$('#sdI').addEventListener('click',async()=>{
+  say('');let v=$('#sdJ').value.trim();
+  if(!v){try{v=(await navigator.clipboard.readText()).trim()}catch(e){say('This browser would not let me read what you copied. Press and hold the box above, choose Paste, then tap this button again.');$('#sdJ').focus();return}}
+  if(!v){say('Nothing is copied yet. Open the planner in Claude, then Settings, Copy everything. Then come back and tap this again.');return}
+  let t=tidy(v),j=valid(t);if(!j){t=t.replace(/[\u201c\u201d]/g,'"');j=valid(t)}
+  if(!j){say(/^\s*\{"v"/.test(v)?'Only part of the copy arrived. Copy everything again and paste it in one go.':'What was pasted is not a planner copy. In the Claude version use Settings, Copy everything.');return}
+  try{if(!planner.importAll(t))throw new Error('not accepted')}catch(e){say('The copy arrived but could not be opened: '+e.message);return}
+  const n=Object.keys((j.W||{}).d||{}).length;$('#sdJ').value='';D.close();scrollTo(0,0);planner.toast(n?`Your data is in, with ${n} days of WHOOP`:'Your plans are in. That copy had no WHOOP readings: reload the Claude version and copy again');
+});
 $('#sdF').addEventListener('click',()=>{if(planner.isDemo())planner.fresh();D.close()});
 $('#sdG').addEventListener('click',async()=>{const p=word();$('#sdP').value=p;$('#sdP').type='text';try{await navigator.clipboard.writeText(p);msg('Copied. Save it in your password manager: nobody can recover it.')}catch(e){msg('Save this in your password manager: nobody can recover it.')}});
 $('#sdS').addEventListener('click',async()=>{

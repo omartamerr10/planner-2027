@@ -1075,7 +1075,7 @@ $('#setForm').addEventListener('submit',e=>{
   mutCfg(c=>{const n=(v,a,b,d)=>{v=Math.round(+v);return Number.isFinite(v)?clamp(v,a,b):d};c.set.water=n($('#sWater').value,1,20,8);c.set.protein=n($('#sProt').value,10,500,180);c.set.train=n($('#sTrain').value,1,14,5);c.set.clock=+$('#sClock').value===24?24:12;c.set.roll=clamp(+$('#sRoll').value||0,0,6);c.set.sex=$('#sSex').value==='f'?'f':'m';c.set.ws=[6,0,1].includes(+$('#sWs').value)?+$('#sWs').value:6;c.set.we=$('#sWe').value==='6,0'?[6,0]:[5,6]});
   closeDlg(sdlg);renderAll();toast('Settings saved',snap);
 });
-$('#sCopy').addEventListener('click',async()=>{const txt=exportAll();try{await navigator.clipboard.writeText(txt);$('#sInfo').textContent='Copied everything. Paste it on the website, or keep it somewhere safe.'}catch(_){$('#sJson').value=txt;$('#sJson').select();$('#sInfo').textContent='Copy the text in the box above.'}});
+$('#sCopy').addEventListener('click',async()=>{const txt=exportAll();try{await navigator.clipboard.writeText(txt);$('#sCopy').textContent='Copied';setTimeout(()=>$('#sCopy').textContent='Copy everything',4000);$('#sInfo').textContent='Now open the website, Make it mine, and press Paste and bring it in.'}catch(_){$('#sJson').value=txt;$('#sJson').focus();$('#sJson').select();$('#sCopy').textContent='Copy it from the box';$('#sInfo').textContent='Copying was blocked here. The text in the box above is selected: press Copy, or hold it and choose Copy.'}});
 $('#sLoad').addEventListener('click',()=>{if(importAll($('#sJson').value)){closeDlg(sdlg);toast('Everything is back')}else $('#sInfo').textContent="That doesn't look like a backup."});
 
 /* ---------- installing: website, or the Claude desktop app ---------- */
