@@ -220,7 +220,7 @@ $('#ask').addEventListener('submit',e=>{e.preventDefault();const m=hm('T'+$('#as
 function deep(h){
   const m=/^#go=([a-z]+)$/.exec(h||'');if(!m)return false;const w=m[1],to={ask:['today','#ask'],water:['today','#tank'],protein:['today','#cBar'],train:['today','#trChips'],habits:['today','#habCard'],week:['week'],life:['life'],add:['today'],review:['week'],ci:['today'],gym:['body','#gymP'],people:['life','.orbt'],focus:['life','.cand'],close:['life','#rfl'],one:['today','#oneP'],supp:['today','#supT'],food:['food','#fdAdd'],weigh:['food','#fwF'],sipa:['today','#tank'],sipb:['today','#tank'],sugar:['today','#sugT'],clean:['today','#sugT'],sweet:['today','#sugT'],shelf:['body','#cSup'],body:['body'],today:['today'],rest:['today','#ask'],alerts:['today']}[w];try{history.replaceState(null,'','#'+(to?to[0]:'today'))}catch(e){}if(!to)return true;
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());go(to[0],false);if(w==='gym')setBT('train');if(w==='shelf')setBT('supp');if(w==='add')openQL();if(w==='review'&&Object.keys(days).length)revDlg();if(w==='ci'&&!DY(tK()).ci)ciDlg();if(w==='ask'||w==='rest'){askK=null;askT=null;askEd=askAdd=false;renderAsk()}if(w==='rest'&&!DY(tK()).tp)setRest(tK());if(w==='sipa'||w==='sipb')addWater(w==='sipa'?250:500,tK());if(w==='clean'&&DY(tK()).sg!==1)setSug(1);if(w==='sweet')setSug(2);if(w==='alerts'&&window.SITE)SITE.alerts();
-  if(to[1])setTimeout(()=>{const x=$(to[1]).closest('.panel')||$(to[1]);if(x.classList.contains('hide'))return;x.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});if(w==='ask'){x.classList.remove('pulse');void x.offsetWidth;x.classList.add('pulse')}},120);return true;
+  if(to[1]==='#ask')$('#ask').classList.add('open');if(to[1])unfold(to[1]);if(to[1])setTimeout(()=>{const x=$(to[1]).closest('.panel')||$(to[1]);if(x.classList.contains('hide'))return;x.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});if(w==='ask'){x.classList.remove('pulse');void x.offsetWidth;x.classList.add('pulse')}},120);return true;
 }
 addEventListener('hashchange',()=>deep(location.hash));
 /* reminder times follow the hours you really keep, until you set one by hand */
@@ -437,7 +437,7 @@ const setDemo=d=>{demo=!!d;setTimeout(appBits,0);$('#demoB').classList.toggle('h
 const exportAll=()=>JSON.stringify({v:2,from:window.SITE?'site':'claude',...(demo?{sample:1}:{}),cfg,days,W});
 function importAll(txt){
   let j;try{j=JSON.parse(txt)}catch(e){return false}if(!j||typeof j!=='object'||!j.cfg||typeof j.days!=='object')return false;
-  if(demo)setDemo(null);const now=Date.now();cfg=fixCfg({...j.cfg,t:now});dirty.add('cfg');for(const k in j.days)if(isD(k)){days[k]=fixDay({...j.days[k],t:now});dirty.add('d'+k)}
+  if(demo)setDemo(null);const now=Date.now();keep0('cfg');for(const k in j.days)if(isD(k))keep0('d'+k);cfg=fixCfg({...j.cfg,t:now});dirty.add('cfg');for(const k in j.days)if(isD(k)){days[k]=fixDay({...j.days[k],t:now});dirty.add('d'+k)}
   if(j.W){const n=fixW(j.W);W={...n,t:now,d:{...W.d,...n.d},wo:{...W.wo,...n.wo}};dirty.add('whoop')}
   saveLocal();setSync();schedule();renderAll();return true;
 }
@@ -445,7 +445,7 @@ window.planner={food:{load:foods,parse:t=>parseFood(t).map(p=>p.x||p.L[0]?{n:p.L
 $('#mineB').addEventListener('click',()=>window.SITE&&SITE.alerts());$('#ntBtn').classList.toggle('hide',!window.SITE);$('#ntBtn').addEventListener('click',()=>SITE.alerts());
 function start(data){
   if(window.SITE)SITE.unsample();loadLocal();if(window.SITE&&!cfg.t&&!W.t&&!Object.keys(days).length)setDemo(SITE.demo(tK()));if(data&&typeof data.dump==='string')$('#dump').value=data.dump;if(data&&typeof data.li==='string')$('#liIn').value=data.li;
-  renderPrev();renderAll();const hv=location.hash.slice(1);navMark();if(VIEWS.includes(hv))go(hv,false);setSync();sizeGL();flatCore();requestAnimationFrame(loop);
+  renderPrev();renderAll();const hv=location.hash.slice(1);navMark();setMore(more);gymBack();if(VIEWS.includes(hv))go(hv,false);setSync();sizeGL();flatCore();requestAnimationFrame(loop);
   window.claude?.hot?.snapshot?.(()=>({dump:$('#dump').value,li:$('#liIn').value}));
   initDb();setTimeout(()=>loadWhoop(false),500);appBits();deep(location.hash);if(window.SITE)SITE.ready();
 }

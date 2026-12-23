@@ -1,0 +1,12 @@
+import fs from 'fs';const src=fs.readFileSync('/home/claude/planner-2027/src/sync.js','utf8');const f=new Function('clone',src.slice(src.indexOf('const isO='),src.indexOf('const setDoc='))+';return merge3');const m=f();
+const ok=(n,a,b)=>console.log(JSON.stringify(a)===JSON.stringify(b)?'PASS':'FAIL',n,JSON.stringify(a));
+ok('water both',m({water:2},{water:4},{water:3}),{water:5});
+ok('gym and water',m({t:1,water:0},{t:3,water:0,lf:[{x:'b',s:[[80,8]]}]},{t:2,water:2}).lf[0].s,[[80,8]]);
+ok('same sets on both',m({s:[]},{s:[[80,8],[80,8]]},{s:[[80,8]]}),{s:[[80,8],[80,8],[80,8]]});
+ok('set removed here, added there',m({s:[[80,8],[80,8]]},{s:[[80,8]]},{s:[[80,8],[80,8],[70,9]]}),{s:[[80,8],[70,9]]});
+ok('delete stays deleted',m({ev:[{id:1,a:1},{id:2}]},{ev:[{id:2}]},{ev:[{id:1,a:1},{id:2},{id:3}]}),{ev:[{id:2},{id:3}]});
+ok('changed beats deleted',m({ev:[{id:1,a:1}]},{ev:[]},{ev:[{id:1,a:2}]}),{ev:[{id:1,a:2}]});
+ok('untick',m({h:{a:1}},{h:{}},{h:{a:1,b:1}}),{h:{b:1}});
+ok('train set',m({train:[]},{train:['gym']},{train:['gym','handball']}),{train:['gym','handball']});
+ok('rest replaced',m({train:['rest']},{train:['gym']},{train:['rest'],mood:3}),{train:['gym'],mood:3});
+ok('newer scalar',m({w:80},{w:81},{w:82},'r'),{w:82});

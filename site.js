@@ -30,17 +30,17 @@ async function readings(from,fresh){
 const mcp={callTool:async(server,tool,input,opt)=>{let d;try{d=await readings((input&&input.startDate)||'',!!(opt&&opt.cache&&opt.cache.refresh)&&tool==='whoop_get_recovery')}catch(e){if(e.code==='unavailable'||e.code==='auth'){S.why=e.message;throw err(e.code==='auth'?'not_in_manifest':'server_unavailable',e.message)}throw e}if(d.state==='auth'&&!d[tool])throw err('needs_reauth',S.why);return{payload:d[tool]}}};
 
 /* ---------- sync ---------- */
-const docs=new Map(),subs=new Set();let rev=0,wAt=null,out={},wait=[],outT=0,running=null;
+const docs=new Map(),subs=new Set();let rev=0,wAt=null,out={},bt={},wait=[],outT=0,running=null;
 const line=f=>running=(running||Promise.resolve()).catch(()=>{}).then(f);
 const snap=()=>{const L=[...docs].map(([id,d])=>({id,exists:true,data:()=>JSON.parse(JSON.stringify(d))}));return{docs:L,size:L.length,empty:!L.length,metadata:{fromCache:false,hasPendingWrites:false}}};
 const tell=()=>subs.forEach(f=>f(snap()));
 async function pull(){
-  const o=await api('/sync?since='+rev);let ch=false;if(o.rev<rev){rev=0;docs.clear();return pull()}rev=o.rev;for(const id in o.docs){const n=o.docs[id],l=docs.get(id);if(!l||(+n.t||0)>(+l.t||0)){docs.set(id,n);ch=true}}
+  const o=await api('/sync?since='+rev);let ch=false;if(o.rev<rev){rev=0;docs.clear();return pull()}rev=o.rev;for(const id in o.docs){const n=o.docs[id],l=docs.get(id);if(!l||(+n.t||0)!==(+l.t||0)){docs.set(id,n);ch=true}}
   if(o.w!==wAt){const first=wAt===null;wAt=o.w;if(!first&&window.planner)planner.whoop(true)}return ch;
 }
-const flush=()=>{const o=out,w=wait;out={};wait=[];if(!w.length)return;line(async()=>{const t=JSON.stringify(o).length;await api('/sync',{docs:o},{live:t<6e4})}).then(()=>w.forEach(x=>x[0]()),e=>w.forEach(x=>x[1]({code:e.code==='auth'?'denied':'unavailable',message:e.message})))};
+const flush=()=>{const o=out,b=bt,w=wait;out={};bt={};wait=[];if(!w.length)return;line(async()=>{const t=JSON.stringify(o).length;return api('/sync',{docs:o,base:b},{live:t<6e4})}).then(r=>w.forEach(x=>{const c=r&&r.clash&&r.clash[x[2]];if(c)docs.set(x[2],c);x[0](c?{clash:c}:undefined)}),e=>w.forEach(x=>x[1]({code:e.code==='auth'?'denied':'unavailable',message:e.message})))};
 const db={
-  doc:p=>({set:d=>new Promise((ok,no)=>{const id=p.split('/').pop();if(id==='whoop')return ok();/* the server reads those itself */docs.set(id,d);out[id]=d;wait.push([ok,no]);clearTimeout(outT);outT=setTimeout(flush,120)})}),
+  doc:p=>({set:(d,x)=>new Promise((ok,no)=>{const id=p.split('/').pop();if(id==='whoop')return ok();/* the server reads those itself */docs.set(id,d);out[id]=d;if(x)bt[id]=x.base||0;wait.push([ok,no,id]);clearTimeout(outT);outT=setTimeout(flush,120)})}),
   collection:()=>({onSnapshot(fn){subs.add(fn);const go=n=>{if(!subs.has(fn))return;line(pull).then(()=>fn(snap()),e=>{if(e.code!=='auth')setTimeout(()=>go(n+1),Math.min(6e4,4000*2**n))})};go(0);return()=>subs.delete(fn)}})
 };
 const beat=()=>{if(conf.tok&&subs.size)line(pull).then(c=>c&&tell(),()=>{})};

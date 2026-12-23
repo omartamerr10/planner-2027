@@ -4,7 +4,7 @@ A living glass planner for your day, body and year. A core that breathes and bea
 
 **Next.** The card under the headline names the one thing to do now and takes the answer in a tap: training, water, creatine, a meal, the habit still open. Later hides it for an hour and a half. The bar below it opens the whole day.
 
-**The plus button** takes anything in one line: `500 ml, 3 eggs, weight 75.4, bench 80kg 8,8,7, gym tomorrow 8pm, buy eggs`. English or Arabic. It shows what it understood before saving, and one undo takes all of it back.
+**The plus button** takes anything in one line: `500 ml, 3 eggs, weight 75.4, bench 80kg 8,8,7, gym tomorrow 8pm, buy eggs`. English or Arabic. It shows what it understood before saving. What it is not sure of becomes a question and stays in the box. One undo takes that save back and nothing that came after it.
 
 **Gym log.** Under Body, Training. Four routines or your own. It remembers every set, moves the weight up once all sets reach the top of the rep range, holds back when recovery is low, times the rest and marks records.
 
@@ -83,6 +83,7 @@ WHOOP calls the server when a sleep, recovery or workout is ready. The server al
 
 - The code is public. The data is not in it.
 - Your plans, habits and WHOOP readings are stored in your browser and in your own Cloudflare account, readable by you and by nobody without the password.
+- Two devices can change the same day, even offline: the changes are joined, entry by entry. If both changed the same single value, such as today's weight, the later one stays.
 - The Apple Health key can only add readings. It cannot read anything, and making a new one switches the old one off.
 - Scanning or searching a packaged product sends its number or name to Open Food Facts, through your server, and nothing else.
 - The password never leaves your device. The server sees only a value derived from it, and stops guessing after eight wrong tries.
@@ -102,6 +103,7 @@ WHOOP calls the server when a sleep, recovery or workout is ready. The server al
 | `server/index.js` | sign-in, sync, WHOOP, the clock |
 | `server/reminders.js` | what to say and when |
 | `server/whoop.js`, `server/push.js` | WHOOP records, web push |
+| `src/sync.js` | joins changes from two devices, and undo |
 | `server/health.js` | reads what the Apple Health Shortcut sends |
 | `server/food.js`, `src/build_foods.py` | packaged products, and the USDA table (release 28, public domain) |
 | `zx/` | barcode reader, [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), MIT |

@@ -31,7 +31,7 @@ export class Planner extends DurableObject {
       const tok = (req.headers.get('Authorization') || '').replace(/^Bearer /, ''), me = tok && await sha(tok);
       if (!me || !await this.s.get('tok:' + me)) throw err('auth', 401, 'This device is not signed in.');
       if (p === '/sync' && req.method === 'GET') return json(await this.pull(+u.searchParams.get('since') || 0));
-      if (p === '/sync') return json(await this.put(body.docs || {}));
+      if (p === '/sync') return json(await this.put(body.docs || {}, body.base || {}));
       if (p === '/tz') { clock(this.now(), String(body.tz)); await this.s.put('tz', String(body.tz).slice(0, 60)); return json({ ok: 1 }); }
       if (p === '/food') return json(await food(u.searchParams, this.env.FOOD_HOST));
       if (p === '/health/key') { const k = rand(18); await this.s.put('hkey', await sha(k)); return json({ key: k }); }
@@ -58,17 +58,17 @@ export class Planner extends DurableObject {
     const tok = rand(32); await this.s.put('tok:' + await sha(tok), { at: this.now(), name: String(name || '').slice(0, 60) }); await this.s.delete('fails'); return { token: tok, fresh: !a };
   }
 
-  /* ---------- the planner's documents: newest edit wins ---------- */
+  /* ---------- the planner's documents. A device says which version it started from; if another device changed it since, it gets that one back to merge ---------- */
   async pull(since) {
     const rev = (await this.s.get('rev')) || 0, w = ((await this.s.get('wmeta')) || {}).at || 0, docs = {};
     if (since < rev) for (const [k, v] of await this.s.list({ prefix: 'doc:' })) if (v.r > since) docs[k.slice(4)] = v.d;
     return { rev, w, docs };
   }
-  async put(docs) {
-    let rev = (await this.s.get('rev')) || 0; const out = {}, ids = Object.keys(docs).filter(id => ID.test(id)); rev++;
-    for (const id of ids) { const d = docs[id], o = await this.s.get('doc:' + id); if (!d || typeof d !== 'object') continue; if (!o || (+d.t || 0) >= (+o.d.t || 0)) out['doc:' + id] = { r: rev, d }; }
+  async put(docs, base) {
+    let rev = (await this.s.get('rev')) || 0; const out = {}, clash = {}, ids = Object.keys(docs).filter(id => ID.test(id)); rev++;
+    for (const id of ids) { const d = docs[id], o = await this.s.get('doc:' + id); if (!d || typeof d !== 'object') continue; const ot = o ? +o.d.t || 0 : 0; if (o && id in base && ot !== +base[id] && ot !== (+d.t || 0)) { clash[id] = o.d; continue; } if (!o || id in base || (+d.t || 0) >= ot) out['doc:' + id] = { r: rev, d }; }
     const L = Object.entries(out); for (let i = 0; i < L.length; i += 100) await this.s.put(Object.fromEntries(L.slice(i, i + 100)));
-    await this.s.put('rev', rev); return { rev };
+    await this.s.put('rev', rev); return { rev, ...(Object.keys(clash).length ? { clash } : {}) };
   }
 
   /* ---------- Apple Health, from a Shortcut. Its key can only add readings: it cannot read anything ---------- */
