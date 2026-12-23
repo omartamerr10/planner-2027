@@ -1,5 +1,5 @@
 // Decides what to say and when. Pure: give it a moment and the data, it returns the messages that are due.
-export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1, sup: 1 }, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
+export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1, sup: 1, gard: 1, sug: 1 }, wev: 90, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
 export const prefs = cfg => { const n = (cfg && cfg.n) || {}; return { ...DEF, ...n, on: { ...DEF.on, ...(n.on || {}) } }; };
 const pad = n => String(n).padStart(2, '0');
 const addK = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -9,12 +9,14 @@ export function clock(now, tz) {
   let p; try { p = new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now); } catch { return clock(now, 'UTC'); }
   const g = t => p.find(x => x.type === t).value; return { k: `${g('year')}-${g('month')}-${g('day')}`, m: +g('hour') * 60 + +g('minute') };
 }
+const SIP = [{ action: 'sipa', title: 'Drank 250 ml' }, { action: 'sipb', title: 'Drank 500 ml' }];
 const TRAIN = /\b(gym|handball|training|practice|weights?|lift(ing)?|workout|cardio|run(ning)?|swim(ming)?|football|padel|cycling)\b/i;
 export const isTrain = e => !!e.tr || TRAIN.test(e.title || '');
 const sport = n => /walk|dog|sauna|ice bath|meditat|massage|commut/i.test(n || '') ? null : /^(activity|other)$/i.test(n || '') ? 'Session' : /weight|lift|strength|functional|powerl|gym/i.test(n) ? 'Gym' : (n || 'Session').replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase());
 
+const hm = t => t ? +t.slice(11, 13) * 60 + +t.slice(14, 16) : null;
 export function look(s) {
-  const cfg = s.cfg || {}, set = { water: 8, protein: 180, train: 5, ws: 6, clock: 12, roll: 6, ...(cfg.set || {}) }, N = prefs(cfg), c = clock(s.now, s.tz);
+  const cfg = s.cfg || {}, set = { water: 16, protein: 180, train: 5, ws: 6, clock: 12, roll: 6, ...(cfg.set || {}), ...(!(cfg.gd || {}).t0 && ((cfg.set || {}).water || 8) === 8 ? { water: 16 } : {}) }, N = prefs(cfg), c = clock(s.now, s.tz);
   const late = c.m < set.roll * 60, day = late ? addK(c.k, -1) : c.k, lm = c.m + (late ? 1440 : 0), D = k => s.day(k) || {}, d = D(day);
   const up = m => m < set.roll * 60 ? m + 1440 : m; // a time typed as 1am belongs to the end of the day
   const T = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), q = m % 60; return +set.clock === 24 ? `${pad(h)}:${pad(q)}` : `${h % 12 || 12}${q ? ':' + pad(q) : ''}${h < 12 ? 'am' : 'pm'}`; };
@@ -22,7 +24,7 @@ export function look(s) {
   // minutes from now until each event, today and just after midnight
   const evs = [...events(c.k).map(e => ({ ...e, in: e.start - c.m })), ...events(addK(c.k, 1)).map(e => ({ ...e, in: e.start + 1440 - c.m }))].filter(e => !(isTrain(e) && (D(e.k).tp || {}).a === 0)).sort((a, b) => a.in - b.in);
   const w = s.w || { rec: {}, sleep: {}, strain: {}, wo: {} }, nights = Object.keys(w.sleep).sort().slice(-14).map(k => w.sleep[k]);
-  const hm = t => t ? +t.slice(11, 13) * 60 + +t.slice(14, 16) : null, wake = med(nights.map(n => hm(n.wake_time_local))), need = med(nights.map(n => n.sleep_needed_hours));
+  const wake = med(nights.map(n => hm(n.wake_time_local))), need = med(nights.map(n => n.sleep_needed_hours));
   const lights = nights.length >= 4 && need ? Math.round((wake - need * 60 / .95) / 5) * 5 + 1440 : null;
   const wo = Object.entries(w.wo).map(([id, o]) => ({ id, ...o, t: sport(o.sport) })).filter(o => o.t && o.duration_minutes >= 10);
   const trained = k => new Set([...(D(k).train || []).filter(x => x !== 'rest').map(x => x[0].toUpperCase() + x.slice(1)), ...wo.filter(o => o.date === k && (o.t !== 'Session' || o.duration_minutes >= 20)).map(o => o.t)]).size;
@@ -44,6 +46,7 @@ export function due(s) {
     else if (on('evt') && e.in <= N.evt) add(`evt:${e.k}:${e.key}:${e.start}`, `${e.title} in ${e.in} min`, `At ${T(e.start)}.`, 'week', { urgent: 1, ttl: Math.max(300, e.in * 60) });
   }
   if (on('foc') && d.ft && s.now >= d.ft.s + d.ft.m * 6e4 && s.now < d.ft.s + d.ft.m * 6e4 + 9e5) add(`foc:${d.ft.s}`, `${d.ft.m} minutes of focus, done`, 'Stand up, drink something, look far away.', 'focus', { urgent: 1, ttl: 900 });
+  if (on('sug') && d.cv && s.now >= d.cv + 6e5 && s.now < d.cv + 18e5) add(`crv:${d.cv}`, 'Ten minutes are up', 'Still want it, or has it passed?', 'sugar', { urgent: 1, ttl: 900 });
   if (on('post')) {
     for (const o of wo) if (s.now - o.end < 3 * 36e5 && s.now >= o.end) { const g = Math.max(0, set.protein - (d.protein || 0)); add(`post:${o.id}`, `${o.t} done: strain ${(+o.strain || 0).toFixed(1)}`, `${o.duration_minutes} min${o.max_heart_rate ? `, peak ${Math.round(o.max_heart_rate)} bpm` : ''}. ${g ? `Get protein in, ${g} g to go today.` : 'Protein is already done.'} Drink too.`, 'protein', { ttl: 7200 }); }
     if (s.whoop !== 'ok') for (const e of plan) if (!e.done && e.in <= -(e.dur || 60) - 10 && e.in > -(e.dur || 60) - 70) add(`did:${e.k}:${e.key}`, `How was ${e.title}?`, 'Tap to log it, then get some protein in.', 'train', { ttl: 7200 });
@@ -68,7 +71,31 @@ export function due(s) {
   if (on('week') && (dow(day) - set.ws + 7) % 7 === 6 && at(N.eve - 150, 90)) { const R = v.week.map(k => (w.rec[k] || {}).recovery_score).filter(x => x != null); add(`week:${day}`, `Your week: ${v.done} of ${set.train} sessions`, `${R.length ? `Recovery averaged ${Math.round(R.reduce((a, b) => a + b, 0) / R.length)}%. ` : ''}Ten minutes now to plan the next one.`, 'week', { ttl: 10800 }); }
   // the rest wait their turn: never on top of another one, never during training
   if (out.length || busy || s.now - (s.last || 0) < 20 * 6e4) return out;
-  const nag = (...a) => { if (!out.length) add(...a); }, used = f => [1, 2, 3].some(i => f(v.D(new Date(Date.parse(day) - i * 864e5).toISOString().slice(0, 10)))), start = up(q1), end = Math.max(start + 600, up(N.eve));
+  const nag = (...a) => { if (!out.length) add(...a); }, start = up(q1), end = Math.max(start + 600, up(N.eve));
+  // water: from waking until shortly before bed, every wev minutes since the last drink or the last nudge, until the goal is met.
+  // It never asks for more than three glasses an hour, and stops asking to catch up when that is no longer sensible.
+  const L = g => String(Math.round(g / 4 * 100) / 100), goal = set.water, have = d.water || 0, left = goal - have, woke = sl && hm(sl.wake_time_local) != null ? up(hm(sl.wake_time_local)) : start, stop = (lights != null ? lights : Math.max(woke + 900, up(N.eve) + 90)) - 45;
+  const y = v.D(addK(day, -1)), g0 = (cfg.gd || {}).t0, yr = (y.water || 0) / (y.wg || goal);
+  const alive = [1, 2, 3, 4, 5, 6, 7, 8].some(i => { const q = v.D(addK(day, -i)); return g0 && addK(day, -i) >= g0 && (q.water || 0) >= (q.wg || goal); });
+  if (on('gard') && g0 && addK(day, -1) >= g0 && lm >= woke + 10 && lm < woke + 240) {
+    let n = 0; for (let i = 1; i < 9; i++) { const q = v.D(addK(day, -i)); if (addK(day, -i) < g0 || (q.water || 0) < (q.wg || goal)) break; n++; }
+    const b = v.D(addK(day, -2)), dry2 = addK(day, -2) >= g0 && addK(day, -2) !== g0 && (b.water || 0) / (b.wg || goal) < .75, first = addK(day, -1) === g0;
+    if (yr >= 1) nag(`gard:${day}`, n > 1 ? `${n > 7 ? 'More than 7' : n} full days in a row` : 'A new flower opened', `${L(y.water)} L yesterday. Today's seed is in the pot. Start with 500 ml.`, 'water', { ttl: 10800, actions: SIP });
+    else if (!first && (yr < .5 || (yr < .75 && dry2))) nag(`gard:${day}`, alive ? 'A plant died last night' : 'Your garden is bare', `${L(y.water || 0)} of ${L(y.wg || goal)} L yesterday. ${alive ? 'Save the rest' : 'Plant the first flower today'}: 500 ml now.`, 'water', { ttl: 10800, actions: SIP });
+  }
+  if (on('water') && left > 0 && lm >= woke + 15 && lm < stop) {
+    const past = Object.keys(s.sent).filter(k => k.startsWith(`water:${day}:`)), drink = Math.max(0, ...(d.wl || []).map(x => +x[0] || 0)), last = Math.max(drink, s.sent[`gard:${day}`] || 0, ...past.map(k => s.sent[k])), hrs = (stop + 45 - lm) / 60, pace = goal * Math.min(1, (lm - woke) / (stop - woke - 45)), save = goal * .5 - have, big = pace - have >= 1.5;
+    if (s.now - last >= N.wev * 6e4) {
+      const [t, b2] = left > hrs * 3 && hrs < 3 ? ['One glass before bed', `${L(have)} of ${L(goal)} L. Too late to catch up safely, so have one and start fresh tomorrow.`]
+        : save > 0 && hrs < 6 && alive ? ['A plant dies tonight', `Unless you drink ${L(save)} L more. Sip it, starting with 500 ml.`]
+        : !have ? [['First water of the day', `Today's seed is dry. ${L(goal)} L to go, start with 500 ml.`], ['Still nothing to drink?', 'The soil is cracking. 500 ml, right now.'], ['Your garden is dying of thirst', `Not one drop yet. 500 ml, then ${L(goal - 2)} L to go.`]][Math.min(2, past.length)]
+        : pace - have >= goal * .25 ? ['Your garden is drying out', `${L(have)} of ${L(goal)} L. Have 500 ml now.`]
+        : left <= 3 ? ['Almost in bloom', `${L(left)} L and today's flower opens.`]
+        : ['Time to drink', `${L(have)} of ${L(goal)} L. ${big ? '500' : '250'} ml keeps you on pace.`];
+      nag(`water:${day}:${past.length + 1}`, t, b2, 'water', { ttl: Math.min(N.wev, 90) * 60, actions: SIP });
+    }
+  }
+  if (on('sug') && !d.sg && at(N.eve + 25, 90)) { let n = 0; for (let i = 1; i < 9 && v.D(addK(day, -i)).sg === 1; i++) n++; nag(`sug:${day}`, 'Any added sugar today?', n > 1 ? `${n > 7 ? 'More than 7' : n} clean days so far. Tap to answer.` : 'Yes or no. Two seconds.', 'sugar', { ttl: 5400, actions: [{ action: 'clean', title: 'None' }, { action: 'sweet', title: 'I had some' }] }); }
   // quiet after a few days, for when a membership has simply ended
   const lately = !s.wAt || s.now - s.wAt < 4 * 864e5;
   if (s.whoop === 'auth' && lately) nag(`auth:${day}`, 'WHOOP needs you to sign in again', 'Open Alerts in the planner and press Connect WHOOP.', 'alerts', { ttl: 43200 });
@@ -88,10 +115,6 @@ export function due(s) {
     if (A[1] <= 1) nag(`life:${day}`, A[2], A[3], 'life', { ttl: 10800 });
   }
   if (on('prot') && at(N.prot, 60) && (d.protein || 0) < set.protein * .8) nag(`prot:${day}`, `${set.protein - (d.protein || 0)} g of protein to go`, `You are at ${d.protein || 0} of ${set.protein} g. One solid meal closes most of it.`, 'protein', { ttl: 5400 });
-  if (on('water') && lm >= start + 150 && lm < end) {
-    const past = Object.keys(s.sent).filter(k => k.startsWith(`water:${day}:`)), want = set.water * Math.min(1, (lm - start) / (end - start)), have = d.water || 0, max = have || used(x => x.water) ? 3 : 1, last = Math.max(0, ...past.map(k => s.sent[k]));
-    if (want - have >= 2 && past.length < max && s.now - last > 150 * 6e4) nag(`water:${day}:${past.length + 1}`, 'Water', `${have} of ${set.water} glasses so far. Have one now.`, 'water', { ttl: 2700 });
-  }
   return out;
 }
 // what the alerts sheet shows as coming up
@@ -100,6 +123,8 @@ export function ahead(s) {
   if (N.on.ask && !d.tp && !v.trained(day)) put(up(N.ask), 'Training today?');
   for (const e of evs) { if (e.done || e.in <= 0) continue; const m = lm + e.in; if (m >= 1440 + v.set.roll * 60) continue; if (isTrain(e) ? N.on.pre : N.on.evt) put(m - (isTrain(e) ? N.lead : N.evt), `${e.title} at ${T(e.start)}`); }
   if (N.on.sup) for (const x of v.cfg.sup || []) if (x.m != null && x.w !== 't' && !(d.sp || {})[x.id]) put(up(x.m), x.n);
+  if (N.on.water && (d.water || 0) < v.set.water) { const p = Math.max(0, ...(d.wl || []).map(x => +x[0] || 0), ...Object.keys(s.sent).filter(k => k.startsWith(`water:${day}:`)).map(k => s.sent[k])); if (p) put(lm + Math.max(1, Math.round((p - s.now) / 6e4) + N.wev), 'Water, unless you drink before'); }
+  if (N.on.sug && !d.sg) put(up(N.eve) + 25, 'Added sugar today?');
   if (N.on.prot && (d.protein || 0) < v.set.protein * .8) put(up(N.prot), 'Protein check');
   if (N.on.eve) put(up(N.eve), 'Habits and mood');
   if (N.on.bed && lights != null) put(lights - 45, `Wind down, lights out ${T(lights)}`);

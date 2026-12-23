@@ -1,8 +1,10 @@
 # 2027 planner
 
-A living glass planner for your day, body and year. A core that breathes and beats at your own WHOOP numbers, a tank to fill, a bar to load, a goal to score in, a jar for good things. It asks if you train today and reminds you an hour before.
+A living glass planner for your day, body and year. A core that breathes and beats at your own WHOOP numbers, a garden that lives on the water you drink, a bar to load, a goal to score in, a jar for good things. It asks if you train today and reminds you an hour before.
 
 **Life** covers the rest: a flower with eight petals (sleep, move, food, calm, people, focus, growth, joy), a focus candle, a place to put worries down, people who drift away when you do not talk, an evening close-out, a bookshelf and what goes with your better moods.
+
+**The garden.** Reach your water goal, 4 litres unless you change it, and a new plant stays for good. Under three quarters of the goal it wilts. Under half, or two dry days in a row, a plant dies. Trees, a pond and a lantern come with 7, 14 and 30 full days. Each day without added sugar brings a butterfly. More than a litre within an hour gets a warning instead of a reward, because kidneys clear about [0.5 to 1 litre an hour](https://pmc.ncbi.nlm.nih.gov/articles/PMC6735969/).
 
 **Open it: https://omartamerr10.github.io/planner-2027/**
 
@@ -44,7 +46,10 @@ Every later device needs only the address and the password. Updates never ask fo
 | Morning recovery | when WHOOP has scored the night |
 | Plans | 10 minutes before each one |
 | Supplements | at the time you set, once more if missed, and when a pack runs low |
-| Water, protein | only when behind |
+| Water | every 90 minutes, or 45 min to 3 hours, since your last drink, until the goal is met or it is close to bedtime |
+| Your garden | after waking: what grew or died |
+| Added sugar | one question in the evening, and ten minutes after a craving |
+| Protein | only when behind |
 | Focus candle | when it has burned down |
 | Your people | when someone is drifting, and on birthdays |
 | For your mind | one small idea for the area you left alone |
