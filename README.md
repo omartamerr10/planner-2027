@@ -4,6 +4,10 @@ A living glass planner for your day, body and year. A core that breathes and bea
 
 **Life** covers the rest: a flower with eight petals (sleep, move, food, calm, people, focus, growth, joy), a focus candle, a place to put worries down, people who drift away when you do not talk, an evening close-out, a bookshelf and what goes with your better moods.
 
+**Food.** Type a line such as `200 g chicken, 150 g rice, 2 eggs`, in English or Arabic, scan a barcode, or copy a label once. 122 everyday foods and 32 dishes have plain names, and about 8,000 more come from the USDA database. It adds up calories, protein, carbs, fat, fibre, sugar, sodium and saturated fat, and says how much of the day was weighed and how much was guessed.
+
+Calories burned come from WHOOP. Wrist devices are often [10 to 40% off](https://doi.org/10.3389/fdgth.2026.1820224), so after ten full food days and five weigh-ins the planner compares what you ate with what the scale did, and corrects the number. In a simulation of 200 made-up people, with a band that is typically 12% off and an honest food log, that halved the average error, from about 270 to 130 kcal a day.
+
 **The garden.** Reach your water goal, 4 litres unless you change it, and a new plant stays for good. Under three quarters of the goal it wilts. Under half, or two dry days in a row, a plant dies. Trees, a pond and a lantern come with 7, 14 and 30 full days. Each day without added sugar brings a butterfly. More than a litre within an hour gets a warning instead of a reward, because kidneys clear about [0.5 to 1 litre an hour](https://pmc.ncbi.nlm.nih.gov/articles/PMC6735969/).
 
 **Open it: https://omartamerr10.github.io/planner-2027/**
@@ -49,6 +53,8 @@ Every later device needs only the address and the password. Updates never ask fo
 | Water | every 90 minutes, or 45 min to 3 hours, since your last drink, until the goal is met or it is close to bedtime |
 | Your garden | after waking: what grew or died |
 | Added sugar | one question in the evening, and ten minutes after a craving |
+| Food log | if nothing is logged a few hours after waking, and once in the evening |
+| Weigh-in | every third day after waking, while you track food |
 | Protein | only when behind |
 | Focus candle | when it has burned down |
 | Your people | when someone is drifting, and on birthdays |
@@ -66,6 +72,7 @@ WHOOP calls the server when a sleep, recovery or workout is ready. The server al
 
 - The code is public. The data is not in it.
 - Your plans, habits and WHOOP readings are stored in your browser and in your own Cloudflare account, readable by you and by nobody without the password.
+- Scanning or searching a packaged product sends its number or name to Open Food Facts, through your server, and nothing else.
 - The password never leaves your device. The server sees only a value derived from it, and stops guessing after eight wrong tries.
 - What you type under *Put it down* is never stored or sent. Only a count is kept.
 - Notifications are encrypted on the way to your phone. They can show health numbers on the lock screen: hide previews in your phone settings if you mind.
@@ -81,6 +88,8 @@ WHOOP calls the server when a sleep, recovery or workout is ready. The server al
 | `server/index.js` | sign-in, sync, WHOOP, the clock |
 | `server/reminders.js` | what to say and when |
 | `server/whoop.js`, `server/push.js` | WHOOP records, web push |
+| `server/food.js`, `foods.json` | packaged products, and the USDA table (release 28, public domain) |
+| `zx/` | barcode reader, [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), MIT |
 | `wrangler.jsonc` | tells Cloudflare how to run it |
 
-Not a medical device. Fonts: Onest and Unbounded, SIL Open Font License.
+Not a medical device. Packaged food data: [Open Food Facts](https://world.openfoodfacts.org), ODbL. Fonts: Onest and Unbounded, SIL Open Font License.

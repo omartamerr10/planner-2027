@@ -1,5 +1,5 @@
 // Decides what to say and when. Pure: give it a moment and the data, it returns the messages that are due.
-export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1, sup: 1, gard: 1, sug: 1 }, wev: 90, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
+export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1, sup: 1, gard: 1, sug: 1, food: 1, wgh: 1 }, wev: 90, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
 export const prefs = cfg => { const n = (cfg && cfg.n) || {}; return { ...DEF, ...n, on: { ...DEF.on, ...(n.on || {}) } }; };
 const pad = n => String(n).padStart(2, '0');
 const addK = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -94,6 +94,14 @@ export function due(s) {
         : ['Time to drink', `${L(have)} of ${L(goal)} L. ${big ? '500' : '250'} ml keeps you on pace.`];
       nag(`water:${day}:${past.length + 1}`, t, b2, 'water', { ttl: Math.min(N.wev, 90) * 60, actions: SIP });
     }
+  }
+  // food: only while it is being tracked
+  const K3 = [0, 1, 2, 3].map(i => v.D(addK(day, -i))), eats = x => (x.food || []).length, track = cfg.fd && (K3.some(eats) || cfg.fd.t0 >= addK(day, -2));
+  if (track && on('wgh') && lm >= woke + 12 && lm < woke + 150 && !K3.slice(0, 3).some(x => x.w > 0)) nag(`wgh:${day}`, 'Weigh in before you eat', 'Every third day is enough. It corrects the calories you burn.', 'weigh', { ttl: 5400 });
+  if (track && on('food')) {
+    const sum = f => Math.round((d.food || []).reduce((a, x) => a + (+x[f] || 0), 0));
+    if (!eats(d) && lm >= woke + 270 && lm < woke + 480) nag(`food:${day}`, 'What have you eaten so far?', 'One line is enough: 3 eggs, 200 g rice.', 'food', { ttl: 7200 });
+    else if (eats(d) && !d.fc && at(N.eve + 45, 80)) nag(`food2:${day}`, 'Is your food log complete?', `${sum('k')} kcal and ${d.protein || 0} g protein so far. Add what is missing, then close the day.`, 'food', { ttl: 5400 });
   }
   if (on('sug') && !d.sg && at(N.eve + 25, 90)) { let n = 0; for (let i = 1; i < 9 && v.D(addK(day, -i)).sg === 1; i++) n++; nag(`sug:${day}`, 'Any added sugar today?', n > 1 ? `${n > 7 ? 'More than 7' : n} clean days so far. Tap to answer.` : 'Yes or no. Two seconds.', 'sugar', { ttl: 5400, actions: [{ action: 'clean', title: 'None' }, { action: 'sweet', title: 'I had some' }] }); }
   // quiet after a few days, for when a membership has simply ended

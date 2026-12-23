@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { newKeys, send, b64u } from './push.js';
 import { SCOPE, empty, merge, payloads } from './whoop.js';
 import { due, ahead, clock } from './reminders.js';
+import { food } from './food.js';
 
 const enc = new TextEncoder(), sha = async s => b64u(await crypto.subtle.digest('SHA-256', enc.encode(s))), rand = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
 const same = (a, b) => { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return !x; };
@@ -30,6 +31,7 @@ export class Planner extends DurableObject {
       if (p === '/sync' && req.method === 'GET') return json(await this.pull(+u.searchParams.get('since') || 0));
       if (p === '/sync') return json(await this.put(body.docs || {}));
       if (p === '/tz') { clock(this.now(), String(body.tz)); await this.s.put('tz', String(body.tz).slice(0, 60)); return json({ ok: 1 }); }
+      if (p === '/food') return json(await food(u.searchParams, this.env.FOOD_HOST));
       if (p === '/state') return json(await this.state(me));
       if (p === '/push/on') return json(await this.subscribe(me, body));
       if (p === '/push/off') { await this.s.delete('sub:' + me); return json({ ok: 1 }); }
