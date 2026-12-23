@@ -33,7 +33,7 @@ let LV=[];
 function lifeSay(){const s=LV.slice().sort((x,y)=>y.v-x.v),up=s.filter(x=>x.v>=.7).slice(0,2),lo=s[s.length-1];if(!s[0]||s[0].v<.15)return'Eight areas, one flower. Tap a petal and log one small thing.';return`${up.length?`${up.map(x=>x.a.n).join(' and ')} ${up.length>1?'are':'is'} blooming.`:'Everything is growing slowly.'}${lo.v<.45?` ${lo.a.n} has been quiet this week.`:' Nothing is being left behind.'} It does not have to be perfect, only cared for.`}
 /* the flower: each petal is one area, as long as the care it got this week */
 scene($('#cFlow'),(s,dt)=>{
-  const{c,w,h}=s,cx=w/2,cy=h/2+4,R=Math.min(w*.5-26,h*.5-44),r0=R*.2;flIn=RM?1:Math.min(1,flIn+dt/1.3);flP=[];
+  const{c,w,h}=s,cx=w/2,cy=h/2+4,R=Math.min(w*.5-(w<480?58:30),h*.5-44),r0=R*.2;if(R<20)return;flIn=RM?1:Math.min(1,flIn+dt/1.3);flP=[];
   const petal=(a,len,wd2)=>{c.beginPath();const p=(d,o)=>[cx+Math.cos(a)*d-Math.sin(a)*o,cy+Math.sin(a)*d+Math.cos(a)*o],b=p(r0*.7,0),t=p(len,0),k=(d,o)=>p(r0*.7+(len-r0*.7)*d,o*wd2);c.moveTo(...b);c.bezierCurveTo(...k(.24,-.62),...k(.72,-.74),...t);c.bezierCurveTo(...k(.72,.74),...k(.24,.62),...b);c.closePath()};
   AR.forEach((A,i)=>{const L=LV[i]||{v:0},q=fl[i],e=1-(1-clamp(flIn*1.8-i*.09,0,1))**3;spring(q,.2+L.v*.8,46,8.5,dt);const on=arS===A.id,a=-Math.PI/2+i*Math.PI/4+(RM?0:Math.sin(T*.6+i*1.7)*.022),W2=R*.36,len=r0+(R-r0)*clamp(q.x,0,1.06)*e*(RM?1:1+Math.sin(T*1.1+i)*.012);
     petal(a,R,W2);c.fillStyle='rgba(255,255,255,.05)';c.fill();c.strokeStyle=on?'rgba(255,255,255,.75)':'rgba(255,255,255,.17)';c.lineWidth=on?2:1.2;c.stroke();
@@ -59,7 +59,7 @@ $('#area').addEventListener('click',e=>{
   if(d.lg){const on=!(DY(tK()).lg||{})[d.lg];mutDay(tK(),x=>{x.lg=x.lg||{};if(on)x.lg[d.lg]=1;else delete x.lg[d.lg]});if(on){elBurst(b,[A.c,COL.ink],18);plink(7);buzz(16)}renderLife();return}
   if(d.id==='next'){idN[A.id]=((idN[A.id]??(new Date().getDate()%A.ideas.length))+1)%A.ideas.length;plink(3);renderArea();return}
   if(d.id==='add'){const t=A.ideas[idN[A.id]??(new Date().getDate()%A.ideas.length)],s=snapshot(['cfg']);if(!cfg.list.some(x=>x.t===t&&!x.d))mutCfg(c=>c.list.unshift({id:uid(),t,d:0}));renderList();plink(6);toast('On your list for today',s);return}
-  const x=d.x;if(x==='go')go('body');else if(x==='br')breatheStart();else if(x==='ask'||x==='fill'||x==='jar'){go('today');setTimeout(()=>lifeGo(x==='ask'?'#ask':x==='fill'?'#tank':'#jar'),80)}else lifeGo({ppl:'.orbt',foc:'.cand',shelf:'#shelf'}[x]);
+  const x=d.x;if(x==='go'){setBT('sleep');go('body')}else if(x==='br')breatheStart();else if(x==='ask'||x==='fill'||x==='jar'){go('today');setTimeout(()=>lifeGo(x==='ask'?'#ask':x==='fill'?'#tank':'#jar'),80)}else lifeGo({ppl:'.orbt',foc:'.cand',shelf:'#shelf'}[x]);
 });
 
 /* ---------- focus: a candle that burns for as long as you work ---------- */
@@ -102,7 +102,7 @@ let ppS=null,ppO={},ppH=[];const EV=[[3,'every few days'],[7,'every week'],[14,'
 const since=p=>p.l?Math.max(0,daysBetween(pk(p.l),today())):null,PPL=()=>cfg.ppl||[];
 const bday=p=>{if(!p.b)return null;const[m,d]=p.b.split('-').map(Number),t=today();let x=new Date(t.getFullYear(),m-1,d);if(x<t)x=new Date(t.getFullYear()+1,m-1,d);return daysBetween(t,x)};
 scene($('#cPpl'),(s,dt)=>{
-  const{c,w,h}=s,P=PPL(),cx=w/2,cy=h*.485,R=h*.5-132,kx=Math.min(1.7,(w/2-40)/R);ppH=[];
+  const{c,w,h}=s,P=PPL(),cx=w/2,cy=h*.485,R=h*.5-132,kx=Math.min(1.7,(w/2-40)/R);if(R<20)return;ppH=[];
   [.5,.75,1].forEach((q,i)=>{c.strokeStyle=`rgba(255,255,255,${.2-i*.05})`;c.lineWidth=1.3;c.setLineDash(i===2?[3,8]:[]);c.beginPath();c.ellipse(cx,cy,R*q*kx,R*q,0,0,7);c.stroke()});c.setLineDash([]);
   P.forEach((p,i)=>{const d=since(p),q=d==null?.8:clamp(.5+.28*d/p.e+(d>p.e?.1:0),.5,1),o=ppO[p.id]=ppO[p.id]||{x:.1,v:0};spring(o,q,30,7,dt);const a=i/P.length*6.2832-.5+(RM?0:Math.sin(T*.25+i*2)*.09),x=cx+Math.cos(a)*R*o.x*kx,y=cy+Math.sin(a)*R*o.x,col=PC[i%8],late=d!=null&&d>p.e,r=ppS===p.id?25:21;
     c.strokeStyle=col;c.globalAlpha=late?.16:.42;c.lineWidth=late?1.2:2.4;c.beginPath();c.moveTo(cx,cy);c.quadraticCurveTo((cx+x)/2+(y-cy)*.16,(cy+y)/2-(x-cx)*.16,x,y);c.stroke();c.globalAlpha=1;ppH.push({x,y,id:p.id,p,col,late,r})});

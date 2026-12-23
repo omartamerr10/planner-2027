@@ -5,6 +5,7 @@ import { newKeys, send, b64u } from './push.js';
 import { SCOPE, empty, merge, payloads } from './whoop.js';
 import { due, ahead, clock } from './reminders.js';
 import { food } from './food.js';
+import { reading } from './health.js';
 
 const enc = new TextEncoder(), sha = async s => b64u(await crypto.subtle.digest('SHA-256', enc.encode(s))), rand = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
 const same = (a, b) => { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return !x; };
@@ -23,6 +24,7 @@ export class Planner extends DurableObject {
       if (p === '/tick') return json({ ok: 1 });
       if (p === '/whoop/callback') return await this.callback(u);
       if (p === '/whoop/hook' && req.method === 'POST') return await this.hook(req);
+      if (p === '/health' && req.method === 'POST') return json(await this.health(req));
       if (p === '/hello') return json({ planner: 1, claimed: !!await this.s.get('auth') });
       const body = req.method === 'GET' ? {} : await this.body(req);
       if (p === '/login') return json(await this.login(body));
@@ -32,6 +34,7 @@ export class Planner extends DurableObject {
       if (p === '/sync') return json(await this.put(body.docs || {}));
       if (p === '/tz') { clock(this.now(), String(body.tz)); await this.s.put('tz', String(body.tz).slice(0, 60)); return json({ ok: 1 }); }
       if (p === '/food') return json(await food(u.searchParams, this.env.FOOD_HOST));
+      if (p === '/health/key') { const k = rand(18); await this.s.put('hkey', await sha(k)); return json({ key: k }); }
       if (p === '/state') return json(await this.state(me));
       if (p === '/push/on') return json(await this.subscribe(me, body));
       if (p === '/push/off') { await this.s.delete('sub:' + me); return json({ ok: 1 }); }
@@ -66,6 +69,19 @@ export class Planner extends DurableObject {
     for (const id of ids) { const d = docs[id], o = await this.s.get('doc:' + id); if (!d || typeof d !== 'object') continue; if (!o || (+d.t || 0) >= (+o.d.t || 0)) out['doc:' + id] = { r: rev, d }; }
     const L = Object.entries(out); for (let i = 0; i < L.length; i += 100) await this.s.put(Object.fromEntries(L.slice(i, i + 100)));
     await this.s.put('rev', rev); return { rev };
+  }
+
+  /* ---------- Apple Health, from a Shortcut. Its key can only add readings: it cannot read anything ---------- */
+  async health(req) {
+    if (+req.headers.get('Content-Length') > 2e5) throw err('big', 413, 'Too much at once.');
+    const type = req.headers.get('Content-Type') || ''; let b;
+    try { b = /form/.test(type) ? Object.fromEntries(await req.formData()) : JSON.parse(await req.text()); } catch { throw err('bad', 400, 'Send a form or JSON.'); }
+    const h = await this.s.get('hkey'); if (!h || !same(h, await sha(String((b && b.key) || '').trim()))) throw err('auth', 401, 'That key is not right. Make a new one in the planner, under Alerts.');
+    const cfg = ((await this.s.get('doc:cfg')) || {}).d || {}, x = reading(b); if (!Object.keys(x).length) throw err('bad', 400, 'The key is right, but no reading arrived. Fields: steps, sleep, resting, hrv, weight.');
+    const c = clock(this.now(), await this.s.get('tz')), late = c.m < ((cfg.set || {}).roll ?? 6) * 60, day = /^\d{4}-\d\d-\d\d$/.test(b.date || '') ? b.date : late ? new Date(Date.parse(c.k) - DAY).toISOString().slice(0, 10) : c.k;
+    const o = (await this.s.get('doc:health')) || { d: { t: 0, d: {} } }, D = o.d.d, was = D[day] || {}; D[day] = { ...was, ...x, ...(x.st != null ? { st: Math.max(x.st, was.st || 0) } : {}) };
+    for (const k of Object.keys(D).sort().slice(0, -800)) delete D[k];
+    const rev = ((await this.s.get('rev')) || 0) + 1; await this.s.put({ 'doc:health': { r: rev, d: { t: this.now(), d: D } }, rev }); return { saved: day, ...x };
   }
 
   /* ---------- push ---------- */
@@ -150,8 +166,8 @@ export class Planner extends DurableObject {
     try { await this.remind(); } catch (e) { console.log('reminders', e.message); }
   }
   async view() {
-    const c = clock(this.now(), await this.s.get('tz')), ks = Array.from({ length: 11 }, (_, i) => new Date(Date.parse(c.k) + (i - 9) * DAY).toISOString().slice(0, 10)), got = await this.s.get(['doc:cfg', ...ks.map(k => 'doc:d' + k)]), g = id => (got.get('doc:' + id) || {}).d, m = (await this.s.get('wmeta')) || {}, log = (await this.s.get('sent')) || { ids: {}, last: 0 };
-    return { now: this.now(), tz: await this.s.get('tz'), cfg: g('cfg'), day: k => g('d' + k), w: await this.data(), whoop: m.state || 'none', wAt: m.at || 0, sent: log.ids, last: log.last };
+    const c = clock(this.now(), await this.s.get('tz')), ks = Array.from({ length: 11 }, (_, i) => new Date(Date.parse(c.k) + (i - 9) * DAY).toISOString().slice(0, 10)), got = await this.s.get(['doc:cfg', 'doc:health', ...ks.map(k => 'doc:d' + k)]), g = id => (got.get('doc:' + id) || {}).d, m = (await this.s.get('wmeta')) || {}, log = (await this.s.get('sent')) || { ids: {}, last: 0 };
+    return { now: this.now(), tz: await this.s.get('tz'), cfg: g('cfg'), hl: (g('health') || {}).d || {}, day: k => g('d' + k), w: await this.data(), whoop: m.state || 'none', wAt: m.at || 0, sent: log.ids, last: log.last };
   }
   async remind() {
     if (!(await this.s.list({ prefix: 'sub:', limit: 1 })).size) return; const v = await this.view(); if (!v.cfg) return;
@@ -162,7 +178,7 @@ export class Planner extends DurableObject {
   }
   async state(me) {
     const v = await this.view(), m = (await this.s.get('wmeta')) || {}, sub = await this.s.get('sub:' + me);
-    return { key: (await this.keys()).pub, push: sub ? sub.endpoint : null, devices: (await this.s.list({ prefix: 'sub:' })).size, whoop: { state: m.state || 'none', app: !!await this.s.get('app'), at: m.seen || 0, days: Object.keys(v.w.rec).length, filling: !!m.fill, why: m.tries ? m.why : '' }, ahead: v.cfg ? ahead(v) : [] };
+    return { key: (await this.keys()).pub, push: sub ? sub.endpoint : null, devices: (await this.s.list({ prefix: 'sub:' })).size, whoop: { state: m.state || 'none', app: !!await this.s.get('app'), at: m.seen || 0, days: Object.keys(v.w.rec).length, filling: !!m.fill, why: m.tries ? m.why : '' }, health: { on: !!await this.s.get('hkey'), at: ((await this.s.get('doc:health')) || { d: {} }).d.t || 0 }, ahead: v.cfg ? ahead(v) : [] };
   }
 }
 

@@ -1,5 +1,5 @@
 // Decides what to say and when. Pure: give it a moment and the data, it returns the messages that are due.
-export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1, sup: 1, gard: 1, sug: 1, food: 1, wgh: 1 }, wev: 90, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
+export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1, sup: 1, gard: 1, sug: 1, food: 1, wgh: 1, ci: 1 }, wev: 90, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
 export const prefs = cfg => { const n = (cfg && cfg.n) || {}; return { ...DEF, ...n, on: { ...DEF.on, ...(n.on || {}) } }; };
 const pad = n => String(n).padStart(2, '0');
 const addK = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -58,6 +58,9 @@ export function due(s) {
     add(`morn:${day}`, `Recovery ${r}%${r >= 67 ? ', green light' : r >= 34 ? ', steady day' : ', go easy'}`, `Slept ${f(h)}${n ? h >= n ? ', more than you needed' : `, ${f(n - h)} short of what you needed` : ''}. ${r >= 67 ? 'A hard session fits today.' : r >= 34 ? 'Train, but keep something back.' : 'Light work or rest will pay off.'}${d.one && d.one.t && !d.one.d ? ` One thing today: ${d.one.t}.` : ''}${q ? ' Training today? Tap to answer.' : ''}`, q ? 'ask' : 'today', { ttl: 14400, ...(q ? { actions: A, also: `ask:${day}` } : {}) });
   }
   if (quiet) return out;
+  // no band, or it has been silent for days: three taps in the morning take its place
+  const lastRec = Object.keys(w.rec).sort().pop(), bare = !lastRec || lastRec < addK(day, -1), wk = up(q1);
+  if (on('ci') && bare && !rec && !d.ci && lm >= wk + 20 && lm < wk + 240) { const q = on('ask') && unplanned; add(`ci:${day}`, 'How did you wake up?', `Three taps, and today has a number.${q ? ' Then tell me if you train.' : ''}`, 'ci', { ttl: 10800 }); }
   // the daily question, once more four hours later if it is still open
   const asleep = s.whoop === 'ok' && !rec && lm < up(N.ask) + 90; // up later than usual: wait for the morning reading
   if (on('ask') && unplanned && !asleep && !out.length) { if (at(N.ask, 180)) add(`ask:${day}`, 'Training today?', ask, 'ask', { ttl: 10800, actions: A }); else if (lm >= up(N.ask) + 240 && lm < up(N.ask) + 360) add(`ask2:${day}`, 'Still open: training today?', ask, 'ask', { ttl: 7200, actions: A }); }
@@ -68,7 +71,7 @@ export function due(s) {
       const n = L.map(x => x.n).join(', '); add(`${tag}:${day}:${L[0].id}`, tag === 'sup' ? `${n}: taken?` : `Still open: ${n}`, `${L.length === 1 && L[0].d ? `${L[0].d}. ` : ''}Tap to tick it off.`, 'supp', { ttl: 7200, also: L.slice(1).map(x => `${tag}:${day}:${x.id}`) }); }
   }
   if (on('eve') && at(N.eve)) { const L = (cfg.habits || []).filter(h => !(d.h || {})[h.id]).map(h => h.name), mood = !d.mood; if (L.length || mood) add(`eve:${day}`, L.length ? `${L.length} habit${L.length > 1 ? 's' : ''} left today` : 'How did today feel?', `${L.slice(0, 3).join(', ')}${L.length > 3 ? ` and ${L.length - 3} more` : ''}${L.length ? '. ' : ''}${d.one && d.one.t && !d.one.d ? `Still open: ${d.one.t}. ` : ''}${mood ? 'Log your mood and close the day.' : ''}`.trim(), L.length ? 'habits' : 'close', { ttl: 5400 }); }
-  if (on('week') && (dow(day) - set.ws + 7) % 7 === 6 && at(N.eve - 150, 90)) { const R = v.week.map(k => (w.rec[k] || {}).recovery_score).filter(x => x != null); add(`week:${day}`, `Your week: ${v.done} of ${set.train} sessions`, `${R.length ? `Recovery averaged ${Math.round(R.reduce((a, b) => a + b, 0) / R.length)}%. ` : ''}Ten minutes now to plan the next one.`, 'week', { ttl: 10800 }); }
+  if (on('week') && (dow(day) - set.ws + 7) % 7 === 6 && at(N.eve - 150, 90)) { const R = v.week.map(k => (w.rec[k] || {}).recovery_score).filter(x => x != null); add(`week:${day}`, `Your week: ${v.done} of ${set.train} sessions`, `${R.length ? `Recovery averaged ${Math.round(R.reduce((a, b) => a + b, 0) / R.length)}%. ` : ''}Three minutes to close it and plan the next one.`, 'review', { ttl: 10800 }); }
   // the rest wait their turn: never on top of another one, never during training
   if (out.length || busy || s.now - (s.last || 0) < 20 * 6e4) return out;
   const nag = (...a) => { if (!out.length) add(...a); }, start = up(q1), end = Math.max(start + 600, up(N.eve));

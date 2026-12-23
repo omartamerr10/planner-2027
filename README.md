@@ -2,6 +2,16 @@
 
 A living glass planner for your day, body and year. A core that breathes and beats at your own WHOOP numbers, a garden that lives on the water you drink, a bar to load, a goal to score in, a jar for good things. It asks if you train today and reminds you an hour before.
 
+**Next.** The card under the headline names the one thing to do now and takes the answer in a tap: training, water, creatine, a meal, the habit still open. Later hides it for an hour and a half. The bar below it opens the whole day.
+
+**The plus button** takes anything in one line: `500 ml, 3 eggs, weight 75.4, bench 80kg 8,8,7, gym tomorrow 8pm, buy eggs`. English or Arabic. It shows what it understood before saving, and one undo takes all of it back.
+
+**Gym log.** Under Body, Training. Four routines or your own. It remembers every set, moves the weight up once all sets reach the top of the rep range, holds back when recovery is low, times the rest and marks records.
+
+**Numbers to hit.** Goals for 2027 that count themselves, with a marker for where today should be. **Weekly review** closes the week in four steps and plans the training days of the next.
+
+**Without WHOOP.** A three-tap check-in gives a readiness estimate, marked as one. Anything that writes to Apple Health can post steps, sleep, resting pulse, HRV and weight through a Shortcut: the bell, then Apple Health.
+
 **Life** covers the rest: a flower with eight petals (sleep, move, food, calm, people, focus, growth, joy), a focus candle, a place to put worries down, people who drift away when you do not talk, an evening close-out, a bookshelf and what goes with your better moods.
 
 **Food.** Type a line such as `200 g chicken, 150 g rice, 2 eggs`, in English or Arabic, scan a barcode, or copy a label once. 122 everyday foods and 32 dishes have plain names, and about 8,000 more come from the USDA database. It adds up calories, protein, carbs, fat, fibre, sugar, sodium and saturated fat, and says how much of the day was weighed and how much was guessed.
@@ -48,6 +58,7 @@ Every later device needs only the address and the password. Updates never ask fo
 | Before training | 1 hour, or 30 min to 2 hours |
 | After training | seconds after WHOOP has the workout |
 | Morning recovery | when WHOOP has scored the night |
+| Morning check-in | after waking, only when WHOOP has been silent |
 | Plans | 10 minutes before each one |
 | Supplements | at the time you set, once more if missed, and when a pack runs low |
 | Water | every 90 minutes, or 45 min to 3 hours, since your last drink, until the goal is met or it is close to bedtime |
@@ -72,6 +83,7 @@ WHOOP calls the server when a sleep, recovery or workout is ready. The server al
 
 - The code is public. The data is not in it.
 - Your plans, habits and WHOOP readings are stored in your browser and in your own Cloudflare account, readable by you and by nobody without the password.
+- The Apple Health key can only add readings. It cannot read anything, and making a new one switches the old one off.
 - Scanning or searching a packaged product sends its number or name to Open Food Facts, through your server, and nothing else.
 - The password never leaves your device. The server sees only a value derived from it, and stops guessing after eight wrong tries.
 - What you type under *Put it down* is never stored or sent. Only a count is kept.
@@ -90,6 +102,7 @@ WHOOP calls the server when a sleep, recovery or workout is ready. The server al
 | `server/index.js` | sign-in, sync, WHOOP, the clock |
 | `server/reminders.js` | what to say and when |
 | `server/whoop.js`, `server/push.js` | WHOOP records, web push |
+| `server/health.js` | reads what the Apple Health Shortcut sends |
 | `server/food.js`, `src/build_foods.py` | packaged products, and the USDA table (release 28, public domain) |
 | `zx/` | barcode reader, [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), MIT |
 | `wrangler.jsonc` | tells Cloudflare how to run it |

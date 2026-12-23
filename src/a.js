@@ -50,7 +50,8 @@ ticks.push(dt=>{
 /* ---------- WHOOP store ---------- */
 let sel=null,mode2='rec',scrub=null;
 const viewK=()=>sel||tK();
-const wd=k=>W.d[k]||{};
+/* a morning check-in stands in when the band has no score: e marks it as an estimate */
+const wd=k=>{const w=W.d[k],c=days[k]&&days[k].ci;return c&&c.r!=null&&!(w&&w.r!=null)?{...w,r:c.r,e:1}:w||{}};
 const rc=v=>v==null?'#8c94ab':v>=67?COL.mint:v>=34?COL.sun:'#ff6b7c';
 const avg=(f,ex)=>{const v=Object.keys(W.d).sort().slice(-30).filter(k=>k!==ex).map(k=>f(W.d[k])).filter(x=>x!=null);return v.length>=3?v.reduce((a,b)=>a+b,0)/v.length:null};
 const sleepFor=k=>{const w=wd(k).s;if(w&&w.h!=null)return{v:w.h,w};const v=DY(k).sleep;return{v:v!=null?v:null}};
@@ -185,7 +186,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');i
 addEventListener('hashchange',()=>go(location.hash.slice(1),false));
 /* light follows the pointer across the glass */
 document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const p=e.target.closest&&e.target.closest('.panel');if(p){const r=p.getBoundingClientRect();p.style.setProperty('--mx',e.clientX-r.left+'px');p.style.setProperty('--my',e.clientY-r.top+'px')}},{passive:true});
-document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog'))return;const n={1:'today',2:'food',3:'body',4:'life',5:'week',6:'year'}[e.key];if(n&&!e.metaKey&&!e.ctrlKey){go(n);return}if(e.key==='/'||((e.metaKey||e.ctrlKey)&&e.key==='k')){e.preventDefault();go('today');$('#dump').focus();$('#dumpSec').scrollIntoView({block:'center'})}if(e.key==='b'&&!e.metaKey&&!e.ctrlKey)breatheStart();if(e.key==='Escape'&&breathe)breatheEnd(false)});
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog'))return;const n={1:'today',2:'food',3:'body',4:'life',5:'week',6:'year'}[e.key];if(n&&!e.metaKey&&!e.ctrlKey){go(n);return}if(e.key==='/'||((e.metaKey||e.ctrlKey)&&e.key==='k')){e.preventDefault();openQL()}if(e.key==='b'&&!e.metaKey&&!e.ctrlKey)breatheStart();if(e.key==='Escape'&&breathe)breatheEnd(false)});
 
 /* ---------- the 24 hour dial: midnight at the bottom, noon at the top ---------- */
 const ang=m=>m/1440*Math.PI*2+Math.PI/2;
@@ -226,7 +227,7 @@ function midText(){
   const v=$('#midV'),l=$('#midL'),k=viewK();
   if(scrub!=null){const a=at(scrub);v.style.fontSize='clamp(30px,6.6vw,52px)';v.textContent=fmtT(scrub);l.textContent=a.length?a.map(x=>x.title).slice(0,2).join(', '):'Free';midNow.key='';return}
   v.style.fontSize='';const mv=metVal(mode2,k),w=wd(k);
-  l.textContent=!mv?(mode2==='done'?'nothing planned':'no reading yet'):mode2==='rec'?(w.r>=67?'recovered':w.r>=34?'holding steady':'take it easy'):mode2==='sleep'?(w.s&&w.s.n?`of ${w.s.n.toFixed(1)}h needed`:'slept'):mode2==='strain'?'strain, out of 21':'of the day done';
+  l.textContent=!mv?(mode2==='done'?'nothing planned':'no reading yet'):mode2==='rec'?w.e?'ready, by your check-in':(w.r>=67?'recovered':w.r>=34?'holding steady':'take it easy'):mode2==='sleep'?(w.s&&w.s.n?`of ${w.s.n.toFixed(1)}h needed`:'slept'):mode2==='strain'?'strain, out of 21':'of the day done';
   const kk=mode2+k+(mv?mv[0]:'');if(!mv){v.textContent='–';midNow={key:kk,v:0};return}
   if(kk===midNow.key)return;const from=midNow.v||0,t0=performance.now();midNow={key:kk,v:mv[0]};
   if(RM){v.innerHTML=fmtV(mv);return}
@@ -253,7 +254,7 @@ function renderHero(){
   $('#hDate').textContent=`${DL[d.getDay()]} ${d.getDate()} ${ML[d.getMonth()]}${late?', still going':''}`;$('#hSay').textContent=a;$('#hSub').textContent=b;
   const y=n.getFullYear(),td=new Date(y,n.getMonth(),n.getDate()),to=daysBetween(td,new Date(2027,0,1));
   $('#hCd').textContent=to>1?`${to} days until 2027`:to===1?'2027 starts tomorrow':y===2027?`Day ${1-to} of 2027`:`${daysBetween(td,new Date(y+1,0,1))} days left in ${y}`;
-  $('#mets').innerHTML=MODES.map(([m,l,c])=>`<button class="met${m===mode2?' on':''}" data-m="${m}" aria-pressed="${m===mode2}" style="--c:${m==='rec'?rc(wd(k).r):c}"><i></i><b>${fmtV(metVal(m,k)).replace('<small>','').replace('</small>','')}</b><span>${l}</span></button>`).join('');
+  $('#mets').innerHTML=MODES.map(([m,l,c])=>`<button class="met${m===mode2?' on':''}" data-m="${m}" aria-pressed="${m===mode2}" style="--c:${m==='rec'?rc(wd(k).r):c}"><i></i><b>${fmtV(metVal(m,k)).replace('<small>','').replace('</small>','')}</b><span>${m==='rec'&&wd(k).e?'Ready':l}</span></button>`).join('');
   $('#beads').innerHTML=Array.from({length:14},(_,i)=>{const q=key(addD(today(),i-13)),r=wd(q).r,x=pk(q);return`<button class="bead${q===k?' on':''}" data-k="${q}" aria-pressed="${q===k}" aria-label="${esc(fmtDate(q))}${r!=null?`, recovery ${r}%`:''}" style="${r!=null?`--c:${rc(r)}`:''}"><i></i>${i===13?'Today':`<span><u>${DN[x.getDay()].slice(0,2)} </u>${x.getDate()}</span>`}</button>`}).join('');
   const pal=PAL[corePal()][1],rs=document.documentElement.style;rs.setProperty('--core',pal);rs.setProperty('--breath',(60/((wd(k).s||{}).rr||14)).toFixed(2)+'s');
   $('#backNow').classList.toggle('hide',!sel);midText();renderDial();wStatus();
@@ -261,35 +262,10 @@ function renderHero(){
 $('#mets').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)});
 $('#beads').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){plink(4);setSel(b.dataset.k)}});
 $('#backNow').addEventListener('click',()=>setSel(tK()));
-function setSel(k){if(k>tK())return;sel=k===tK()?null:k;ripple(0,0);renderHero();renderBody()}
+function setSel(k){if(k>tK())return;sel=k===tK()?null:k;ripple(0,0);renderHero();renderBody();renderNext()}
 function renderMini(){const s=dayScore(tK())||0;$('#miniArc').style.strokeDashoffset=106.8*(1-s)}
 
-/* ---------- brain dump ---------- */
-const EX=['handball tomorrow 9pm 90 min','call Mom sat 5pm','buy eggs'];
-const lines=()=>$('#dump').value.split(/\n|;|,(?=\s*\D)/).map(x=>x.trim()).filter(Boolean);
-let lastN=0;
-function renderPrev(){
-  const L=lines(),ta=$('#dump');ta.style.height='58px';ta.style.height=Math.min(240,Math.max(58,ta.scrollHeight))+'px';
-  $('#dumpPrev').innerHTML=L.length?L.slice(0,12).map((l,i)=>{const p=parse(l);return`<span class="chip${i>=lastN?' pop':''}" data-ty="${p.type}" style="--c:${cc(p.title)}"><b>${esc(p.title)}</b><em>${esc(parseTxt(p))}</em></span>`}).join('')+(L.length>12?`<span class="chip">${L.length-12} more</span>`:''):EX.map(e=>`<button type="button" class="chip ex">${esc(e)}</button>`).join('');
-  lastN=L.length;$('#sortBtn').textContent=L.length>1?`Sort ${L.length}`:'Sort it';
-}
-$('#dumpPrev').addEventListener('click',e=>{const b=e.target.closest('.ex');if(!b)return;$('#dump').value=b.textContent;renderPrev();$('#dump').focus()});
-$('#dump').addEventListener('input',renderPrev);
-$('#dump').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();sortDump()}});
-function flyChips(){
-  if(RM)return;document.querySelectorAll('#dumpPrev .chip').forEach((c,i)=>{
-    const r=c.getBoundingClientRect(),to=$(c.dataset.ty==='list'?'#listP':'#planP').getBoundingClientRect(),g=c.cloneNode(true);g.classList.remove('pop');Object.assign(g.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',zIndex:70,margin:0});document.body.append(g);
-    const dx=to.left+to.width/2-r.left-r.width/2,dy=Math.min(to.top+40,innerHeight+60)-r.top;
-    g.animate([{transform:'none',opacity:1},{transform:`translate(${dx*.3}px,${-46-i*6}px) rotate(${i%2?5:-5}deg)`,opacity:1,offset:.35},{transform:`translate(${dx}px,${dy}px) scale(.35)`,opacity:.2}],{duration:760,delay:i*70,easing:'cubic-bezier(.5,0,.3,1)',fill:'both'}).onfinish=()=>{burst(r.left+r.width/2+dx,r.top+dy,cc(c.textContent),7,false);g.remove()};
-  });
-}
-function sortDump(){
-  const L=lines();if(!L.length){$('#dump').focus();return}
-  flyChips();const items=L.map(parse),snap=commit(items);$('#dump').value='';lastN=0;renderPrev();plink(6);
-  const li=items.filter(p=>p.type==='list').length,ev=items.length-li;
-  toast([ev?`${ev} on the calendar`:'',li?`${li} on the list`:''].filter(Boolean).join(', '),snap);
-}
-$('#sortBtn').addEventListener('click',sortDump);
+
 
 /* ---------- today's plan ---------- */
 function renderToday(){

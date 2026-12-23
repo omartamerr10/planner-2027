@@ -155,7 +155,7 @@ function renderWeight(){
   if(!P.length){$('#wtS').textContent='';s.innerHTML='<text x="0" y="22">Log it once or twice a week. The trend matters, single days do not.</text>';return}
   const l=P[P.length-1],f=P[0];$('#wtS').textContent=P.length>1?`${Math.abs(l.v-f.v).toFixed(1)} kg ${l.v<=f.v?'down':'up'} since ${fmtDate(f.k)}`:fmtDate(l.k);
   const lo=Math.min(...P.map(p=>p.v))-.6,hi=Math.max(...P.map(p=>p.v))+.6,t0=+pk(f.k),t1=Math.max(+pk(l.k),t0+864e5),X=k=>P.length<2?w/2:14+(pk(k)-t0)/(t1-t0)*(w-28),Y=v=>28+(hi-v)/(hi-lo)*(h-58);let e=P[0].v,d='';P.forEach((p,i)=>{e=i?e*.65+p.v*.35:p.v;d+=`${i?'L':'M'}${X(p.k)} ${Y(e)}`});
-  s.innerHTML=`<path d="${d}" fill="none" stroke="${COL.sun}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>${P.map(p=>`<circle cx="${X(p.k)}" cy="${Y(p.v)}" r="4" fill="#fff" opacity=".6"/>`).join('')}<circle cx="${X(l.k)}" cy="${Y(l.v)}" r="7" fill="#fff"/><text x="${clamp(X(l.k),40,w-40)}" y="${Y(l.v)-15}" text-anchor="middle" style="font-weight:700;fill:#fff;font-size:16px">${l.v.toFixed(1)} kg</text>`;
+  s.innerHTML=`<path d="${d}" fill="none" stroke="${COL.sun}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>${P.map(p=>`<circle cx="${X(p.k)}" cy="${Y(p.v)}" r="4" fill="#fff" opacity=".6"/>`).join('')}<circle cx="${X(l.k)}" cy="${Y(l.v)}" r="7" fill="#fff"/><text x="${clamp(X(l.k),40,w-40)}" y="${Y(l.v)+(P.length>1&&P[P.length-2].v>=l.v?28:-15)}" text-anchor="middle" style="font-weight:700;fill:#fff;font-size:16px">${l.v.toFixed(1)} kg</text>`;
 }
 $('#wtF').addEventListener('submit',e=>{e.preventDefault();const v=parseFloat($('#wtI').value);if(!(v>=30&&v<=250))return;const s=snapshot(['d'+tK()]);mutDay(tK(),d=>{d.w=Math.round(v*10)/10});$('#wtI').value='';renderWeight();plink(5);toast('Weight logged',s)});
 function renderCourt(){
@@ -177,7 +177,7 @@ function renderMetrics(){renderAge();renderDrivers();renderBank();renderLoad();r
 /* ---------- the daily question: training today, and when ---------- */
 const TRX=/\b(gym|handball|training|practice|weights?|lift(ing)?|workout|cardio|run(ning)?|swim(ming)?|football|padel|cycling)\b/i,isTrain=e=>!!e.tr||TRX.test(e.title||'');
 /* same defaults as the server's reminders.js */
-const NDEF={on:{morn:1,ask:1,pre:1,post:1,water:1,prot:1,bed:1,eve:1,evt:1,win:1,week:1,age:1,load:1,stale:1,ppl:1,life:1,foc:1,sup:1,gard:1,sug:1,food:1,wgh:1},wev:90,ask:600,lead:60,evt:10,prot:1200,eve:1350,q0:60,q1:480};
+const NDEF={on:{morn:1,ask:1,pre:1,post:1,water:1,prot:1,bed:1,eve:1,evt:1,win:1,week:1,age:1,load:1,stale:1,ppl:1,life:1,foc:1,sup:1,gard:1,sug:1,food:1,wgh:1,ci:1},wev:90,ask:600,lead:60,evt:10,prot:1200,eve:1350,q0:60,q1:480};
 const NP=()=>{const n=cfg.n||{};return{...NDEF,...n,on:{...NDEF.on,...(n.on||{})}}};
 let askK=null,askT=null,askEd=false,askAdd=false;
 const nextK=k=>key(addD(pk(k),1)),evK=(k,m)=>m<cfg.set.roll*60?nextK(k):k;
@@ -218,8 +218,8 @@ $('#ask').addEventListener('click',e=>{
 $('#ask').addEventListener('submit',e=>{e.preventDefault();const m=hm('T'+$('#askI').value);if(m==null)return;$('#askI').blur();setTrain(askK&&askK>tK()?askK:tK(),askT,m)});
 /* what a tapped notification opens */
 function deep(h){
-  const m=/^#go=([a-z]+)$/.exec(h||'');if(!m)return false;const w=m[1],to={ask:['today','#ask'],water:['today','#tank'],protein:['today','#cBar'],train:['today','#trChips'],habits:['today','#habCard'],week:['week'],life:['life'],people:['life','.orbt'],focus:['life','.cand'],close:['life','#rfl'],one:['today','#oneP'],supp:['today','#supT'],food:['food','#fdAdd'],weigh:['food','#fwF'],sipa:['today','#tank'],sipb:['today','#tank'],sugar:['today','#sugT'],clean:['today','#sugT'],sweet:['today','#sugT'],shelf:['body','#cSup'],body:['body'],today:['today'],rest:['today','#ask'],alerts:['today']}[w];try{history.replaceState(null,'','#'+(to?to[0]:'today'))}catch(e){}if(!to)return true;
-  document.querySelectorAll('dialog[open]').forEach(d=>d.close());go(to[0],false);if(w==='ask'||w==='rest'){askK=null;askT=null;askEd=askAdd=false;renderAsk()}if(w==='rest'&&!DY(tK()).tp)setRest(tK());if(w==='sipa'||w==='sipb')addWater(w==='sipa'?250:500,tK());if(w==='clean'&&DY(tK()).sg!==1)setSug(1);if(w==='sweet')setSug(2);if(w==='alerts'&&window.SITE)SITE.alerts();
+  const m=/^#go=([a-z]+)$/.exec(h||'');if(!m)return false;const w=m[1],to={ask:['today','#ask'],water:['today','#tank'],protein:['today','#cBar'],train:['today','#trChips'],habits:['today','#habCard'],week:['week'],life:['life'],add:['today'],review:['week'],ci:['today'],gym:['body','#gymP'],people:['life','.orbt'],focus:['life','.cand'],close:['life','#rfl'],one:['today','#oneP'],supp:['today','#supT'],food:['food','#fdAdd'],weigh:['food','#fwF'],sipa:['today','#tank'],sipb:['today','#tank'],sugar:['today','#sugT'],clean:['today','#sugT'],sweet:['today','#sugT'],shelf:['body','#cSup'],body:['body'],today:['today'],rest:['today','#ask'],alerts:['today']}[w];try{history.replaceState(null,'','#'+(to?to[0]:'today'))}catch(e){}if(!to)return true;
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());go(to[0],false);if(w==='gym')setBT('train');if(w==='shelf')setBT('supp');if(w==='add')openQL();if(w==='review'&&Object.keys(days).length)revDlg();if(w==='ci'&&!DY(tK()).ci)ciDlg();if(w==='ask'||w==='rest'){askK=null;askT=null;askEd=askAdd=false;renderAsk()}if(w==='rest'&&!DY(tK()).tp)setRest(tK());if(w==='sipa'||w==='sipb')addWater(w==='sipa'?250:500,tK());if(w==='clean'&&DY(tK()).sg!==1)setSug(1);if(w==='sweet')setSug(2);if(w==='alerts'&&window.SITE)SITE.alerts();
   if(to[1])setTimeout(()=>{const x=$(to[1]).closest('.panel')||$(to[1]);if(x.classList.contains('hide'))return;x.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'});if(w==='ask'){x.classList.remove('pulse');void x.offsetWidth;x.classList.add('pulse')}},120);return true;
 }
 addEventListener('hashchange',()=>deep(location.hash));
@@ -233,6 +233,8 @@ function tuneN(){
 /*@@LIFE*/
 /*@@SUP*/
 /*@@FOOD*/
+/*@@FLOW*/
+/*@@GAINS*/
 /* ---------- calendar ---------- */
 const H0=0,H1=24,HPX=()=>innerWidth<700?46:52;
 function lanes(list){
@@ -276,7 +278,7 @@ $('#cal').addEventListener('click',e=>{
   if(Date.now()-lastDragEnd<300)return;const ad=e.target.closest('.adev');if(ad){const i=findInst(ad.dataset.k,ad.dataset.d);if(i)openEditor(i);return}
   if(e.target.closest('.ev'))return;const c=e.target.closest('.col');if(!c)return;openEditor({isNew:true,title:'',date:c.dataset.d,start:clamp(Math.floor((e.clientY-c.getBoundingClientRect().top)/HPX()*2)*30,0,1410),dur:60});
 });
-const goWk=n=>{weekOff=n;renderCal();renderNums();if(!RM)$('#calBody').animate([{opacity:.2,transform:`translateX(${n>=0?18:-18}px)`},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})};
+const goWk=n=>{weekOff=n;renderCal();renderWeekF();renderNums();if(!RM)$('#calBody').animate([{opacity:.2,transform:`translateX(${n>=0?18:-18}px)`},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})};
 $('#wkPrev').addEventListener('click',()=>goWk(weekOff-1));$('#wkNext').addEventListener('click',()=>goWk(weekOff+1));$('#wkNow').addEventListener('click',()=>{goWk(0);scrollCal()});
 $('#evNew').addEventListener('click',()=>openEditor({isNew:true,title:'',...(weekOff===0?slotNow():{date:key(weekStart(weekOff)),start:1080}),dur:60}));
 const scrollCal=()=>{const sc=$('#calScroll'),n=realM()/60;sc.scrollTop=clamp(n-4,0,16)*HPX();const t=document.querySelector('#calBody .col.td');sc.scrollLeft=t&&sc.scrollWidth>sc.clientWidth?Math.max(0,t.offsetLeft-62):0};
@@ -307,7 +309,7 @@ function renderGoals(){
 let mmV=false;new IntersectionObserver(e=>mmV=e[e.length-1].isIntersecting).observe($('#mm'));
 function stepGoals(dt){
   const cx=gW/2,cy=gH/2;
-  for(const q of gn){const held=gd&&gd.q===q;if(RM&&!held){q.x=q.hx;q.y=q.hy}else if(!held){const tx=q.hx+Math.sin(T*.55+q.p)*7,ty=q.hy+Math.cos(T*.7+q.p*1.3)*6;q.vx+=((tx-q.x)*34-q.vx*3.6)*dt;q.vy+=((ty-q.y)*34-q.vy*3.6)*dt;for(const o of gn)if(o!==q){const dx=q.x-o.x,dy=q.y-o.y,d=Math.hypot(dx,dy)||1,m=q.r+o.r+44;if(d<m){q.vx+=dx/d*(m-d)*30*dt;q.vy+=dy/d*(m-d)*30*dt}}q.x=clamp(q.x+q.vx*dt,q.r+6,gW-q.r-6);q.y=clamp(q.y+q.vy*dt,q.r+(q.hy<gH/2?52:6),gH-q.r-52)}
+  for(const q of gn){const held=gd&&gd.q===q;if(RM&&!held){q.x=q.hx;q.y=clamp(q.hy,q.r+(q.hy<gH/2?52:6),gH-q.r-56)}else if(!held){const tx=q.hx+Math.sin(T*.55+q.p)*7,ty=q.hy+Math.cos(T*.7+q.p*1.3)*6;q.vx+=((tx-q.x)*34-q.vx*3.6)*dt;q.vy+=((ty-q.y)*34-q.vy*3.6)*dt;for(const o of gn)if(o!==q){const dx=q.x-o.x,dy=q.y-o.y,d=Math.hypot(dx,dy)||1,m=q.r+o.r+44;if(d<m){q.vx+=dx/d*(m-d)*30*dt;q.vy+=dy/d*(m-d)*30*dt}}q.x=clamp(q.x+q.vx*dt,q.r+6,gW-q.r-6);q.y=clamp(q.y+q.vy*dt,q.r+(q.hy<gH/2?52:6),gH-q.r-52)}
     const t=gTop.get(q.id);if(!t)continue;t.e.setAttribute('transform',`translate(${q.x.toFixed(1)} ${q.y.toFixed(1)})`);const mx=(cx+q.x)/2+(q.y-cy)*.14,my=(cy+q.y)/2-(q.x-cx)*.14;t.l.setAttribute('d',`M${cx} ${cy}Q${mx.toFixed(1)} ${my.toFixed(1)} ${q.x.toFixed(1)} ${q.y.toFixed(1)}`);
     for(const s of t.s){const a=+s.dataset.a+(RM?0:T*.12)*(q.p%2>1?1:-1),r=+s.dataset.r;s.setAttribute('transform',`translate(${(Math.cos(a)*r).toFixed(1)} ${(Math.sin(a)*r).toFixed(1)})`)}}
 }
@@ -359,7 +361,7 @@ function renderYear(){
   bloomData();const y=heatYear,cy=new Date().getFullYear();$('#yMode').innerHTML=Object.keys(YM).map(m=>`<button data-m="${m}" class="${m===yM?'on':''}" aria-pressed="${m===yM}">${YM[m][0]}</button>`).join('');$('#hySeg').innerHTML=[...new Set([Math.min(cy,2026),2027,cy])].sort().map(v=>`<button data-y="${v}" class="${v===y?'on':''}" aria-pressed="${v===y}">${v}</button>`).join('');
   const P=seeds.filter(s=>!s.f),op=P.filter(s=>s.v!=null).length;let run=0,best=0,pr=0,se=0;for(const s of P){if(s.v!=null){run++;best=Math.max(best,run)}else run=0;const d=days[s.k];if(d&&(d.protein||0)>=cfg.set.protein)pr++;se+=sess(s.k).length}
   $('#yrNums').innerHTML=[[op,'days open'],[best,'longest run'],[se,'sessions'],[pr,'protein hits'],[seeds.length-P.length,'days ahead'],[cfg.goals.reduce((a,g)=>a+g.steps.filter(x=>x.d).length,0),'goal steps done']].map(([v,l])=>`<div><div class="num">${v}</div><span>${l}</span></div>`).join('');
-  const to=daysBetween(new Date(cy,new Date().getMonth(),new Date().getDate()),new Date(2027,0,1));$('#yrSub').textContent=to>0?`Opens in ${to} day${to>1?'s':''}. Set it up now.`:'';yTip();
+  const to=daysBetween(new Date(cy,new Date().getMonth(),new Date().getDate()),new Date(2027,0,1));$('#yrSub').textContent=to>0?`Opens in ${to} day${to>1?'s':''}. Set it up now.`:'';yTip();renderTg();renderMon();
 }
 $('#yMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){yM=b.dataset.m;for(const s of seeds)s.s=0;plink(5);renderYear()}});
 $('#hySeg').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(b){heatYear=+b.dataset.y;yBloom=0;renderYear()}});
@@ -369,7 +371,7 @@ const SRV='Miora';let mcp=null,wBusy=false,wState='idle',wTry=0,wT=0;
 const R1=(v,n=1)=>v==null||!isFinite(v)?undefined:Math.round(v*10**n)/10**n;
 const isD=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s);
 function pay(r){let p=r&&(r.structuredContent??r.payload);if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}if(p==null&&r&&Array.isArray(r.content))for(const b of r.content)if(b.type==='text'){try{p=JSON.parse(b.text);break}catch(e){}}if(!p||typeof p!=='object'||p.success===false)throw{code:'tool_error',message:(p&&(p.error||p.message))||String(p||'')};return p}
-const put=(k,o)=>{const c=W.d[k]={...(W.d[k]||{})};for(const i in o)if(o[i]!==undefined)c[i]=o[i]};
+const put=(k,o)=>{const c=W.d[k]={...(W.d[k]||{})};for(const i in o)if(o[i]!==undefined){c[i]=o[i];if(c.hs&&c.hs[i])c.hs={...c.hs,[i]:0}}};
 const take={
   whoop_get_recovery:p=>{for(const r of p.recoveries||[])if(isD(r.date))put(r.date,{r:R1(r.recovery_score,0),h:R1(r.hrv_milli),rh:R1(r.resting_heart_rate,0),o:R1(r.spo2_percentage),t:R1(r.skin_temp_celsius,2)})},
   whoop_get_sleep:p=>{for(const s of p.sleep||[]){if(!isD(s.date)||s.is_nap||s.total_sleep_hours==null)continue;const g=s.sleep_stages||{},b=relM(s.bed_time_local,s.date),w=relM(s.wake_time_local,s.date);put(s.date,{s:{b:b??undefined,w:w??undefined,h:R1(s.total_sleep_hours),d:R1(g.deep_hours),m:R1(g.rem_hours),l:R1(g.light_hours),a:R1(g.awake_hours),n:R1(s.sleep_needed_hours),c:R1(s.sleep_consistency_percentage,0)??null,e:R1(s.sleep_efficiency_percentage,0),p:R1(s.sleep_performance_percentage,0),rr:R1(s.respiratory_rate)}})}},
@@ -421,9 +423,9 @@ $('#getApp').addEventListener('click',async e=>{const a=(e.target.closest('[data
 setInterval(()=>{if(tray&&desk)setTray().catch(()=>{tray=false})},3e5);
 
 /* ---------- render all, clocks, start ---------- */
-function renderAll(){renderHero();renderAsk();renderToday();renderWater();renderSug();renderProtein();renderTrain();renderHabits();renderStreaks();renderList();renderNews();renderMood();renderBody();renderLife();renderSup();renderFood();renderCal();renderNums();renderGoals();renderYear();$('#foot').textContent=demo?'Sample data, nothing is saved.':mode==='local'?'Saved on this device only.':window.SITE?'Saved on this device and on your own server.':'Saved to your Claude account, private to you.'}
+function renderAll(){renderHero();renderAsk();renderToday();renderWater();renderSug();renderProtein();renderTrain();renderHabits();renderStreaks();renderList();renderNews();renderMood();renderBody();renderLife();renderSup();renderFood();renderCal();renderNums();renderGoals();renderYear();renderNext();renderGym();renderWeekF();healthKg();$('#foot').textContent=demo?'Sample data, nothing is saved.':mode==='local'?'Saved on this device only.':window.SITE?'Saved on this device and on your own server.':'Saved to your Claude account, private to you.'}
 let lastDay=tK();
-setInterval(()=>{if(tK()!==lastDay){lastDay=tK();sel=null;weekOff=0;renderAll();loadWhoop(false)}else if(document.visibilityState==='visible'){renderToday();renderHero();renderCal();renderWater();if(!askT)renderAsk()}},60000);
+setInterval(()=>{if(tK()!==lastDay){lastDay=tK();sel=null;weekOff=0;renderAll();loadWhoop(false)}else if(document.visibilityState==='visible'){renderToday();renderHero();renderCal();renderWater();renderNext();if(!askT)renderAsk()}},60000);
 setInterval(()=>{if(document.visibilityState==='visible'&&(wState==='ok'||wState==='busy')){wTry=0;loadWhoop(false)}},12e5);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(tK()!==lastDay){lastDay=tK();sel=null;renderAll()}if(W.at&&Date.now()-W.at>9e5&&wState==='ok')loadWhoop(false)});
 let rsW=innerWidth;addEventListener('resize',()=>{navMark();if((innerWidth<700)!==(rsW<700))renderCal();rsW=innerWidth});

@@ -47,6 +47,9 @@ H=rep(H,"mode=(e&&e.code==='quota_exceeded')?'full':'err';setSync();","mode=(e&&
 H=rep(H,"if(cfg.t>0&&!seen.has('cfg'))dirty.add('cfg');","if(cfg.t>0&&!seen.has('cfg'))dirty.add('cfg');if(W.t>0&&!seen.has('whoop'))dirty.add('whoop');")
 # late night: plans between midnight and the roll hour still sort by their own clock
 H=rep(H,"const defDur=/\\b(call|walk|stretch|meditat)/i.test(title)?30:60;","const defDur=/\\b(call|walk|stretch|meditat)/i.test(title)?30:/\\b(gym|handball)\\b/i.test(title)?75:60;")
+H=rep(H,"function mutCfg(fn){fn(cfg);","function mutCfg(fn){nxSoon();fn(cfg);")
+H=rep(H,"function mutDay(k,fn){","function mutDay(k,fn){nxSoon();")
+H=rep(H,"  const isC=id==='cfg';if(!isC&&","  if(id==='health'){HL={t:+data.t||0,d:clone(data.d||{})};foldHealth();return}\n  const isC=id==='cfg';if(!isC&&")
 E=seg('/* ---------- event editor','/* ---------- week in numbers')
 E=rep(E,"  toast(i.isNew?`Added: ${title}`:'Saved',snap);","  if(i.isNew)plink(5);toast(i.isNew?`Added ${title}`:'Saved',snap);")
 E=rep(E,"toast(`Deleted: ${i.title}`,snap)","toast(`Deleted ${i.title}`,snap)")
@@ -63,11 +66,11 @@ S=S[:k0]+"""$('#sCopy').addEventListener('click',async()=>{const txt=exportAll()
 $('#sLoad').addEventListener('click',()=>{const s0=snapshot(['cfg']);if(importAll($('#sJson').value)){closeDlg(sdlg);toast('Everything is back')}else $('#sInfo').textContent="That doesn't look like a backup."});
 """
 S=rep(S,"mode==='local'?'Saved in this browser only.'","mode==='local'?'Saved on this device only.'").replace("const s0=snapshot(['cfg']);","")
-a=rep(a,"const lines=()=>$('#dump').value.split(/\\n|;|,(?=\\s*\\D)/)","const SPL=new RegExp('\\\\n|;|,(?!\\\\s*(?:and\\\\s+)?'+DAYRX+'\\\\b)(?=\\\\s*[^\\\\d\\\\s])','i');\nconst lines=()=>$('#dump').value.split(SPL)")
 top=rep(top,'<!--@@GARD-->',open(SRC+'garden.html').read());a=rep(a,'/*@@GARD*/',open(SRC+'garden.js').read())
 top=rep(top,'<!--@@LIFE-->',open(SRC+'life.html').read());b=rep(b,'/*@@LIFE*/',open(SRC+'life.js').read())
 top=rep(top,'<!--@@SUP-->',open(SRC+'sup.html').read());b=rep(b,'/*@@SUP*/',open(SRC+'sup.js').read())
-top=rep(top,'<!--@@FOOD-->',open(SRC+'food.html').read());b=rep(b,'/*@@FOOD*/',open(SRC+'food.js').read())
+top=rep(top,'<!--@@FLOW-->',open(SRC+'flow.html').read());top=rep(top,'<!--@@GAINS-->',open(SRC+'gains.html').read())
+top=rep(top,'<!--@@FOOD-->',open(SRC+'food.html').read());b=rep(b,'/*@@FOOD*/',open(SRC+'food.js').read());b=rep(b,'/*@@FLOW*/',open(SRC+'flow.js').read());b=rep(b,'/*@@GAINS*/',open(SRC+'gains.js').read())
 FJ=open(SRC+'../foods.json').read()
 b=b.replace('/*@@MOVE*/',M).replace('/*@@EDITOR*/',E).replace('/*@@SETTINGS*/',S)
 b=rep(b,"const secs=['hero','today','body','week','year'];\n","")

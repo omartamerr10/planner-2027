@@ -1,5 +1,5 @@
 /* Offline: the page tries the network first, so updates arrive, and falls back to the last copy */
-const C='planner-v10',FILES=['./','index.html','app.js','site.js','foods.json','manifest.webmanifest','fonts/onest.woff2','fonts/onest-ext.woff2','fonts/unbounded.woff2','icons/192.png','icons/512.png','icons/180.png'];
+const C='planner-v11',FILES=['./','index.html','app.js','site.js','foods.json','manifest.webmanifest','fonts/onest.woff2','fonts/onest-ext.woff2','fonts/unbounded.woff2','icons/192.png','icons/512.png','icons/180.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('planner-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
