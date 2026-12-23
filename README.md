@@ -18,7 +18,9 @@ A living glass planner for your day, body and year. A core that breathes and bea
 
 Calories burned come from WHOOP. Wrist devices are often [10 to 40% off](https://doi.org/10.3389/fdgth.2026.1820224), so after ten full food days and five weigh-ins the planner compares what you ate with what the scale did, and corrects the number. In a simulation of 200 made-up people, with a band that is typically 12% off and an honest food log, that halved the average error, from about 270 to 130 kcal a day.
 
-**The garden.** Reach your water goal, 4 litres unless you change it, and a new plant stays for good. Under three quarters of the goal it wilts. Under half, or two dry days in a row, a plant dies. Trees, a pond and a lantern come with 7, 14 and 30 full days. Each day without added sugar brings a butterfly. More than a litre within an hour gets a warning instead of a reward, because kidneys clear about [0.5 to 1 litre an hour](https://pmc.ncbi.nlm.nih.gov/articles/PMC6735969/).
+**The farm.** It starts as a ruin: grey sky, cracked soil, bare trees, a broken barn. Every full day of water spreads colour outward from the pot, plants that day's flower and gives one thing back: a fence, a scarecrow, hens, a well, a windmill. There is something new on each of the first 31 full days and then every few days up to 75. The next one shows as a ghost that fills in while you drink. Under half the goal, or two dry days in a row, a plant dies, unless a saved barrel of rain takes the hit; three full days in a row bring the last one back. Drinking past the goal earns nothing. Drag, pinch and tap on its own page, or play the whole story back.
+
+**Cutting sugar.** One question a day, a weekly target you can step up, and the pile of sugar you did not eat. "I want something sweet" opens a ten-minute wave with your own if-then plan. After four cravings it knows your hour and warns you 20 minutes before. "Does it count?" answers for dates, honey, juice and most foods.
 
 **Open it: https://omartamerr10.github.io/planner-2027/**
 
@@ -62,8 +64,9 @@ Every later device needs only the address and the password. Updates never ask fo
 | Plans | 10 minutes before each one |
 | Supplements | at the time you set, once more if missed, and when a pack runs low |
 | Water | every 90 minutes, or 45 min to 3 hours, since your last drink, until the goal is met or it is close to bedtime |
-| Your garden | after waking: what grew or died |
+| Your garden | after waking: what you earned, or what was lost, and what today brings |
 | Added sugar | one question in the evening, and ten minutes after a craving |
+| Before your sweet hour | 20 minutes before the hour cravings usually come |
 | Food log | if nothing is logged a few hours after waking, and once in the evening |
 | Weigh-in | every third day after waking, while you track food |
 | Protein | only when behind |
@@ -110,3 +113,7 @@ WHOOP calls the server when a sleep, recovery or workout is ready. The server al
 | `wrangler.jsonc` | tells Cloudflare how to run it |
 
 Not a medical device. Packaged food data: [Open Food Facts](https://world.openfoodfacts.org), ODbL. Fonts: Onest and Unbounded, SIL Open Font License.
+
+## The 3D farm
+
+`garden3d.js` is built from `src/g3/` with three.js: `cd src/g3 && npm install && npm run build`. `props.js` holds the furniture and animals, `parts.js` the flowers, `garden3d.js` the land and camera. The rules live in `server/nature.js`, shared by the page and the Worker. Without WebGL 2 the older flat drawing is used.

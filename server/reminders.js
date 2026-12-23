@@ -1,5 +1,6 @@
+import { grow, giftNext, giftAt } from './nature.js';
 // Decides what to say and when. Pure: give it a moment and the data, it returns the messages that are due.
-export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1, sup: 1, gard: 1, sug: 1, food: 1, wgh: 1, ci: 1 }, wev: 90, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
+export const DEF = { on: { morn: 1, ask: 1, pre: 1, post: 1, water: 1, prot: 1, bed: 1, eve: 1, evt: 1, win: 1, week: 1, age: 1, load: 1, stale: 1, ppl: 1, life: 1, foc: 1, sup: 1, gard: 1, sug: 1, food: 1, wgh: 1, ci: 1, swh: 1 }, wev: 90, ask: 600, lead: 60, evt: 10, prot: 1200, eve: 1350, q0: 60, q1: 480 };
 export const prefs = cfg => { const n = (cfg && cfg.n) || {}; return { ...DEF, ...n, on: { ...DEF.on, ...(n.on || {}) } }; };
 const pad = n => String(n).padStart(2, '0');
 const addK = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -79,18 +80,19 @@ export function due(s) {
   // It never asks for more than three glasses an hour, and stops asking to catch up when that is no longer sensible.
   const L = g => String(Math.round(g / 4 * 100) / 100), goal = set.water, have = d.water || 0, left = goal - have, woke = sl && hm(sl.wake_time_local) != null ? up(hm(sl.wake_time_local)) : start, stop = (lights != null ? lights : Math.max(woke + 900, up(N.eve) + 90)) - 45;
   const y = v.D(addK(day, -1)), g0 = (cfg.gd || {}).t0, yr = (y.water || 0) / (y.wg || goal);
-  const alive = [1, 2, 3, 4, 5, 6, 7, 8].some(i => { const q = v.D(addK(day, -i)); return g0 && addK(day, -i) >= g0 && (q.water || 0) >= (q.wg || goal); });
-  if (on('gard') && g0 && addK(day, -1) >= g0 && lm >= woke + 10 && lm < woke + 240) {
-    let n = 0; for (let i = 1; i < 9; i++) { const q = v.D(addK(day, -i)); if (addK(day, -i) < g0 || (q.water || 0) < (q.wg || goal)) break; n++; }
-    const b = v.D(addK(day, -2)), dry2 = addK(day, -2) >= g0 && addK(day, -2) !== g0 && (b.water || 0) / (b.wg || goal) < .75, first = addK(day, -1) === g0;
-    if (yr >= 1) nag(`gard:${day}`, n > 1 ? `${n > 7 ? 'More than 7' : n} full days in a row` : 'A new flower opened', `${L(y.water)} L yesterday. Today's seed is in the pot. Start with 500 ml.`, 'water', { ttl: 10800, actions: SIP });
-    else if (!first && (yr < .5 || (yr < .75 && dry2))) nag(`gard:${day}`, alive ? 'A plant died last night' : 'Your garden is bare', `${L(y.water || 0)} of ${L(y.wg || goal)} L yesterday. ${alive ? 'Save the rest' : 'Plant the first flower today'}: 500 ml now.`, 'water', { ttl: 10800, actions: SIP });
+  const G = s.gard || (g0 ? grow(v.D, g0 > addK(day, -8) ? g0 : addK(day, -8), day, goal) : { alive: 0, run: 0, rain: 0, full: 0, last: null }), alive = G.alive > 0, NM = { daisy: 'daisy', sun: 'sunflower', tulip: 'tulip', lav: 'lavender', poppy: 'poppy', bell: 'bluebell', rose: 'rose', jas: 'jasmine', hib: 'hibiscus', iris: 'iris', lily: 'lily', lotus: 'lotus', moon: 'moonflower', gold: 'golden sunflower', tree: 'tree', pond: 'pond', lamp: 'lantern' };
+  if (on('gard') && G.last && G.last.k === addK(day, -1) && lm >= woke + 10 && lm < woke + 240) {
+    const e = G.last, ng = giftNext(G.full || 0), nx = ng && ng[1] === G.full + 1 ? `A full day today brings ${ng[2]}.` : "Today's seed is in the pot.", won = giftAt(G.full), go = (t, b) => nag(`gard:${day}`, t, b, 'water', { ttl: 10800, actions: SIP });
+    if (e.t === 'grew') go(e.mark ? `A new ${NM[e.mark]} in your garden` : e.back ? `Your ${NM[e.back]} came back to life` : won ? `You earned ${won[2]}`: G.run > 1 ? `${G.run} full days in a row` : `Your ${NM[e.kind]} opened`, `${L(y.water)} L yesterday.${e.rain ? ' You saved a barrel of rain too.' : ''} ${nx} Start with 500 ml.`);
+    else if (e.t === 'saved') go('Your saved rain did its job', `${L(y.water || 0)} of ${L(y.wg || goal)} L yesterday, and nothing died. ${G.rain ? `${G.rain} left.` : 'That was the last one.'} 500 ml now.`);
+    else if (e.t === 'died') go(`Your ${NM[e.kind] || 'plant'} died last night`, `${L(y.water || 0)} of ${L(y.wg || goal)} L yesterday. Three full days in a row bring it back. 500 ml now.`);
+    else if (e.t === 'dry' && !alive) go('Your garden is bare', 'Plant the first flower today: 500 ml now.');
   }
   if (on('water') && left > 0 && lm >= woke + 15 && lm < stop) {
     const past = Object.keys(s.sent).filter(k => k.startsWith(`water:${day}:`)), drink = Math.max(0, ...(d.wl || []).map(x => +x[0] || 0)), last = Math.max(drink, s.sent[`gard:${day}`] || 0, ...past.map(k => s.sent[k])), hrs = (stop + 45 - lm) / 60, pace = goal * Math.min(1, (lm - woke) / (stop - woke - 45)), save = goal * .5 - have, big = pace - have >= 1.5;
     if (s.now - last >= N.wev * 6e4) {
       const [t, b2] = left > hrs * 3 && hrs < 3 ? ['One glass before bed', `${L(have)} of ${L(goal)} L. Too late to catch up safely, so have one and start fresh tomorrow.`]
-        : save > 0 && hrs < 6 && alive ? ['A plant dies tonight', `Unless you drink ${L(save)} L more. Sip it, starting with 500 ml.`]
+        : save > 0 && hrs < 6 && alive ? G.rain ? ['Tonight may cost you saved rain', `${L(save)} L more keeps it. Sip it, starting with 500 ml.`] : ['A plant dies tonight', `Unless you drink ${L(save)} L more. Sip it, starting with 500 ml.`]
         : !have ? [['First water of the day', `Today's seed is dry. ${L(goal)} L to go, start with 500 ml.`], ['Still nothing to drink?', 'The soil is cracking. 500 ml, right now.'], ['Your garden is dying of thirst', `Not one drop yet. 500 ml, then ${L(goal - 2)} L to go.`]][Math.min(2, past.length)]
         : pace - have >= goal * .25 ? ['Your garden is drying out', `${L(have)} of ${L(goal)} L. Have 500 ml now.`]
         : left <= 3 ? ['Almost in bloom', `${L(left)} L and today's flower opens.`]
@@ -106,6 +108,8 @@ export function due(s) {
     if (!eats(d) && lm >= woke + 270 && lm < woke + 480) nag(`food:${day}`, 'What have you eaten so far?', 'One line is enough: 3 eggs, 200 g rice.', 'food', { ttl: 7200 });
     else if (eats(d) && !d.fc && at(N.eve + 45, 80)) nag(`food2:${day}`, 'Is your food log complete?', `${sum('k')} kcal and ${d.protein || 0} g protein so far. Add what is missing, then close the day.`, 'food', { ttl: 5400 });
   }
+  const sg = cfg.sug || {}, sh = sg.h ?? sg.hm; // the hour cravings usually come, set by hand or learned on the page
+  if (on('swh') && sh != null && !(d.cv && s.now - d.cv < 6e5) && at(sh - 20, 30)) nag(`swh:${day}`, 'Your sweet hour is close', sg.p && sg.p.t ? `Your plan: ${sg.p.t}` : 'Drink something and have a real snack ready. If one comes, open the wave.', 'craving', { urgent: 1, ttl: 2400 });
   if (on('sug') && !d.sg && at(N.eve + 25, 90)) { let n = 0; for (let i = 1; i < 9 && v.D(addK(day, -i)).sg === 1; i++) n++; nag(`sug:${day}`, 'Any added sugar today?', n > 1 ? `${n > 7 ? 'More than 7' : n} clean days so far. Tap to answer.` : 'Yes or no. Two seconds.', 'sugar', { ttl: 5400, actions: [{ action: 'clean', title: 'None' }, { action: 'sweet', title: 'I had some' }] }); }
   // quiet after a few days, for when a membership has simply ended
   const lately = !s.wAt || s.now - s.wAt < 4 * 864e5;

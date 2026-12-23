@@ -149,7 +149,7 @@ function setMore(v,keep){more=v;$('#v-today').classList.toggle('more',v);$('#mor
 const unfold=s=>{const e=$(s);if(e&&e.closest('.fold')&&!more)setMore(true)};
 $('#moreB').addEventListener('click',()=>{plink(3);setMore(!more,1);if(more)renderToday()});
 const showAsk=()=>{$('#ask').classList.add('open');toEl('today','#ask')};
-const NXG={ci:()=>ciDlg(),ask:()=>showAsk(),tank:()=>toEl('today','#tank'),food:()=>openQL(''),sup:()=>toEl('today','#supT'),one:()=>DY(tK()).one?toEl('today','#oneP'):NX.one(),hab:()=>toEl('today','#habCard'),sug:()=>toEl('today','#sugT'),mood:()=>toEl('today','#moods'),close:()=>toEl('life','#rfl')};
+const NXG={ci:()=>ciDlg(),ask:()=>showAsk(),tank:()=>toEl('today','#tank'),food:()=>openQL(''),sup:()=>toEl('today','#supT'),one:()=>DY(tK()).one?toEl('today','#oneP'):NX.one(),hab:()=>toEl('today','#habCard'),sug:()=>go('sugar'),mood:()=>toEl('today','#moods'),close:()=>toEl('life','#rfl')};
 const NX={
   later:()=>nxLater(nxId),ci:()=>ciDlg(),foc:()=>toEl('life','.cand'),gym:()=>{setBT('train');toEl('body','#gymP')},ql:t=>openQL(t),rev:()=>revDlg(),close:()=>toEl('life','#rfl'),askE:()=>NX.tr(''),same:()=>{const s=askSnap(tK());mutDay(tK(),d=>{d.tp={a:1}});plink(8);buzz(14);renderAll();toast('Confirmed',s)},
   tr:t=>{const p=trainOn(tK())[0];nxF={t:t||(p?evT(p.title):''),m:p?p.start:null};renderNext()},rest:()=>setRest(tK()),w:ml=>addWater(ml,tK()),sup:id=>takeSup(id,$('#nxt')),

@@ -6,6 +6,7 @@ import { SCOPE, empty, merge, payloads } from './whoop.js';
 import { due, ahead, clock } from './reminders.js';
 import { food } from './food.js';
 import { reading } from './health.js';
+import { grow } from './nature.js';
 
 const enc = new TextEncoder(), sha = async s => b64u(await crypto.subtle.digest('SHA-256', enc.encode(s))), rand = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
 const same = (a, b) => { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return !x; };
@@ -167,7 +168,11 @@ export class Planner extends DurableObject {
   }
   async view() {
     const c = clock(this.now(), await this.s.get('tz')), ks = Array.from({ length: 11 }, (_, i) => new Date(Date.parse(c.k) + (i - 9) * DAY).toISOString().slice(0, 10)), got = await this.s.get(['doc:cfg', 'doc:health', ...ks.map(k => 'doc:d' + k)]), g = id => (got.get('doc:' + id) || {}).d, m = (await this.s.get('wmeta')) || {}, log = (await this.s.get('sent')) || { ids: {}, last: 0 };
-    return { now: this.now(), tz: await this.s.get('tz'), cfg: g('cfg'), hl: (g('health') || {}).d || {}, day: k => g('d' + k), w: await this.data(), whoop: m.state || 'none', wAt: m.at || 0, sent: log.ids, last: log.last };
+    // the garden needs every day since it was planted; it is worked out again only when a recent day changed
+    const G0 = g('cfg'), t0 = ((G0 || {}).gd || {}).t0; let gard = null;
+    if (t0) { const roll = ((G0.set || {}).roll ?? 6) * 60, day = c.m < roll ? new Date(Date.parse(c.k) - DAY).toISOString().slice(0, 10) : c.k, goal = (G0.set || {}).water || 16, sig = [1, day, t0, goal, ...ks.map(k => (g('d' + k) || {}).t || 0)].join(), o = await this.s.get('gard');
+      if (o && o.sig === sig) gard = o.g; else { const D = {}; for (const [k, v] of await this.s.list({ prefix: 'doc:d' })) D[k.slice(5)] = v.d; const { P, ...q } = grow(k => D[k], t0, day, goal); gard = q; await this.s.put('gard', { sig, g: q }); } }
+    return { gard, now: this.now(), tz: await this.s.get('tz'), cfg: g('cfg'), hl: (g('health') || {}).d || {}, day: k => g('d' + k), w: await this.data(), whoop: m.state || 'none', wAt: m.at || 0, sent: log.ids, last: log.last };
   }
   async remind() {
     if (!(await this.s.list({ prefix: 'sub:', limit: 1 })).size) return; const v = await this.view(); if (!v.cfg) return;

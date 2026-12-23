@@ -86,7 +86,8 @@ S=S[:k0]+"""$('#sCopy').addEventListener('click',async()=>{const txt=exportAll()
 $('#sLoad').addEventListener('click',()=>{const s0=snapshot(['cfg']);if(importAll($('#sJson').value)){closeDlg(sdlg);toast('Everything is back')}else $('#sInfo').textContent="That doesn't look like a backup."});
 """
 S=rep(S,"mode==='local'?'Saved in this browser only.'","mode==='local'?'Saved on this device only.'").replace("const s0=snapshot(['cfg']);","")
-top=rep(top,'<!--@@GARD-->',open(SRC+'garden.html').read());a=rep(a,'/*@@GARD*/',open(SRC+'garden.js').read())
+top=rep(top,'<!--@@GARD-->',open(SRC+'garden.html').read());a=rep(a,'/*@@GARD*/',open(SRC+'garden.js').read()+open(SRC+'world.js').read()+open(SRC+'sugar.js').read());a=rep(a,'/*@@NATURE*/',re.sub(r'^export ','',open(SRC+'../server/nature.js').read(),flags=re.M))
+top=rep(top,'<!--@@FOOD-->','<!--@@FOOD-->'+open(SRC+'world.html').read()+open(SRC+'sugar.html').read())
 top=rep(top,'<!--@@LIFE-->',open(SRC+'life.html').read());b=rep(b,'/*@@LIFE*/',open(SRC+'life.js').read())
 top=rep(top,'<!--@@SUP-->',open(SRC+'sup.html').read());b=rep(b,'/*@@SUP*/',open(SRC+'sup.js').read())
 top=rep(top,'<!--@@FLOW-->',open(SRC+'flow.html').read());top=rep(top,'<!--@@GAINS-->',open(SRC+'gains.html').read())

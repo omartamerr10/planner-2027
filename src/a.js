@@ -171,14 +171,14 @@ function breatheStart(){if(breathe){breatheEnd(false);return}go('today');scrollT
 $('#brBtn').addEventListener('click',breatheStart);
 
 /* ---------- views ---------- */
-let view='today';const VIEWS=['today','food','body','life','week','year'],scrolls={};
+let view='today';const VIEWS=['today','food','body','life','week','year','garden','sugar'],MAIN=v=>v==='garden'||v==='sugar'?'today':v,scrolls={};
 function go(v,push=true){
   if(!VIEWS.includes(v)||v===view)return;if(breathe)breatheEnd(false);scrolls[view]=scrollY;view=v;
   for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);navMark();scrollTo(0,scrolls[v]||0);
   if(push)try{history.replaceState(null,'','#'+v)}catch(e){}plink(VIEWS.indexOf(v)*2+2,'triangle',.05,.2);
-  if(v==='week'){renderCal();if(!scrolls.w){scrolls.w=1;scrollCal()}}if(v==='year')renderGoals();if(v==='body')renderBody();if(v==='life')renderLife();if(v==='food')renderFood();if(v==='today'){sizeGL();renderHero()}
+  if(v==='week'){renderCal();if(!scrolls.w){scrolls.w=1;scrollCal()}}if(v==='year')renderGoals();if(v==='body')renderBody();if(v==='life')renderLife();if(v==='food')renderFood();if(v==='garden')renderGPage();else if(v==='today')g3Host();if(v==='sugar')renderSug();if(v==='today'){sizeGL();renderHero()}
 }
-const navMark=()=>{lensTo(VIEWS.indexOf(view));document.querySelectorAll('.nav a,.dock a').forEach(a=>{const on=a.getAttribute('href')==='#'+view;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')})};
+const navMark=()=>{lensTo(VIEWS.indexOf(MAIN(view)));document.querySelectorAll('.nav a,.dock a').forEach(a=>{const on=a.getAttribute('href')==='#'+MAIN(view);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')})};
 /* the glass lens under the active icon: stretches like a drop while it travels */
 let lensX=null;
 const lensTo=n=>{const l=$('#lens'),q=l.offsetWidth||74,x=n*q,from=lensX;lensX=x;l.style.transform=`translateX(${x}px)`;if(from==null||from===x||RM||!l.animate)return;const far=Math.abs(x-from)/q;l.animate([{transform:`translateX(${from}px) scale(1,1)`},{transform:`translateX(${(from+x)/2}px) scale(${1.12+far*.16},.84)`,offset:.42},{transform:`translateX(${x+(x>from?5:-5)}px) scale(.95,1.05)`,offset:.76},{transform:`translateX(${x}px) scale(1,1)`}],{duration:430+far*60,easing:'cubic-bezier(.3,.7,.3,1)'})};
