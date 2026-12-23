@@ -35,32 +35,35 @@ scene($('#cWorld'),(s,dt)=>{
   if(!wS.drag){wS.x+=wS.v*dt;wS.v*=Math.pow(.02,dt)}wS.x=clamp(wS.x,0,mx);wV=gWorld(c,w,h,wS.x,{});
 });
 /* ----- the same garden in three dimensions. It loads when you get near it; without WebGL the drawing above stays ----- */
-let g3=null,g3L=0,g3N=3,g3V=false,g3T=null,g3H='',g3F=[0,0],g3A=0;const g3C=document.createElement('canvas');g3C.className='gl3';g3C.setAttribute('role','img');g3C.setAttribute('aria-label','Your garden in three dimensions. Every full day of water is a plant.');
+let g3=null,g3L=0,g3N=3,g3V=false,g3T=null,g3H='',g3F=[0,0],g3A=0,g3T0=0;const g3C=document.createElement('canvas');g3C.className='gl3';g3C.setAttribute('role','img');g3C.setAttribute('aria-label','Your garden in three dimensions. Every full day of water is a plant.');
 const g3Day=()=>{const m=realM();return clamp(Math.min((m-330)/80,(1120-m)/80),0,1)};
 function g3Load(){if(g3L)return;g3L=1;try{const t=document.createElement('canvas');if(!t.getContext('webgl2'))return}catch(e){return}
-  const s=document.createElement('script');s.src='garden3d.js';s.onload=()=>{try{g3=GARDEN3D.create(g3C,{lite:Math.min(innerWidth,innerHeight)<700});g3Host();g3Sync();renderGPage()}catch(e){console.warn('garden',e);g3Off()}};document.head.append(s)}
+  const s=document.createElement('script');s.src='garden3d.js';s.onload=()=>{try{g3=GARDEN3D.create(g3C,{lite:Math.min(innerWidth,innerHeight)<700});g3Host();g3Sync();renderGPage();farmStrip()}catch(e){console.warn('garden',e);g3Off()}};document.head.append(s)}
 function g3Off(){g3=null;g3C.remove();for(const q of['#cGard','#cWorld'])$(q).classList.remove('hide')}
 g3C.addEventListener('webglcontextlost',e=>{e.preventDefault();g3Off()});
 /* one canvas, and it moves to whichever page shows the garden */
 function g3Host(){if(!g3)return;const v=view==='garden'?'walk':'home';if(g3H===v)return;const old=$(v==='walk'?'#cWorld':'#cGard');for(const q of['#cGard','#cWorld'])$(q).classList.add('hide');old.after(g3C);const r=g3C.getBoundingClientRect();if(r.width){g3.size(r.width,r.height);g3.mode(v);g3H=v;g3N=4}}
-function g3Sync(){if(!g3)return;const G=garden(),t=today(),nc=clean30(),nt=cleanAll(),k=tK(),sig=[G.sig,nc,wS.sel].join();if(g3.sg!==sig){g3.sg=sig;let o=0;const L=G.P.map(p=>[p,gBig(p)?0:o++]).filter(([p])=>!p.dead||daysBetween(pk(p.dead),t)<=30).map(([p,o])=>({id:p.k+p.kind,o,n:p.n,k:p.k,kind:p.kind,s:p.s,dead:p.dead?1:0,big:gBig(p)?1:0,age:p.kind==='tree'?clamp(daysBetween(pk(p.k),t)/21,0,1):1,sel:wS.sel===p.k+p.kind}));g3.set({plants:L,flies:Math.min(9,nc),cols:4+(nt>=14)+(nt>=30)+(nt>=60)+(nt>=100),full:G.full,r:wR(k),gifts:GIFTS,day:g3Day(),dry:wThirst()});}g3.hour(g3Day(),wThirst());g3.today(seedNow(),wR(k));g3N=4}
+function g3Sync(){if(!g3)return;const G=garden(),t=today(),nc=clean30(),nt=cleanAll(),k=tK(),sig=[G.sig,nc,nt,wR(k)>=1,wS.sel].join();if(g3.sg!==sig){g3.sg=sig;let o=0;const L=G.P.map(p=>[p,gBig(p)?0:o++]).filter(([p])=>!p.dead||daysBetween(pk(p.dead),t)<=30).map(([p,o])=>({id:p.k+p.kind,o,n:p.n,k:p.k,kind:p.kind,s:p.s,dead:p.dead?1:0,big:gBig(p)?1:0,age:p.kind==='tree'?clamp(daysBetween(pk(p.k),t)/21,0,1):1,sel:wS.sel===p.k+p.kind}));g3.set({plants:L,flies:Math.min(10,nc),honey:nt,picks:G.P.filter(p=>!gBig(p)&&p.n>31&&!giftAt(p.n)).map(p=>{const z=przAt(p.n,p.k);return{id:z.id,kind:z.kind,n:p.n}}),next:wR(k)>=1?null:przNow(),cols:4+(nt>=14)+(nt>=30)+(nt>=60)+(nt>=100),full:G.full,r:wR(k),gifts:GIFTS,day:g3Day(),dry:wThirst()});}g3.hour(g3Day(),wThirst());g3.today(seedNow(),wR(k));g3N=4}
 g3C.pick=()=>g3&&g3.near().map(p=>[p.id,...g3.xy(p).map(Math.round)]).concat(g3.items().map(p=>[p.id,...g3.xy(p).map(Math.round)]));
-const gfT=id=>(GIFTS.find(g=>g[0]===id)||[])[2]||'';
 /* what a full day brings: the camera goes there and it springs up */
-function gPrize(){const g=giftAt(garden().full);if(g3&&g&&!RM)setTimeout(()=>{if(g3){g3Sync();g3.prize(g[0]);g3N=9}},1500)}
+let gPq=0;function gPrize(){const p=przAt(garden().full,tK());if(p&&!RM)gPq=[p.id,Date.now()]}
 new ResizeObserver(()=>{if(!g3)return;const r=g3C.getBoundingClientRect();if(r.width&&(Math.abs(r.width-g3.V.w)>1||Math.abs(r.height-g3.V.h)>1)){g3.size(r.width,r.height);g3N=4}}).observe(g3C);
 new IntersectionObserver(e=>{g3V=e[e.length-1].isIntersecting}).observe(g3C);
 {const near=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){near.disconnect();g3Load()}},{rootMargin:'700px'});near.observe($('#tank'));near.observe($('#wld'))}
 setInterval(()=>{if(g3&&g3V)g3Sync()},60000);
+/* a small live picture of the farm near the top of Today, kept so it is there at once next time */
+let fsT=0;function farmStrip(){const k=tK(),z=przNow(),r=wR(k),dn=r>=1;$('#fsT').textContent=dn?z?`${cap(z.t)}, earned`:'Full':z?cap(z.t):'Your farm';$('#fsS').textContent=dn?nextPrz()?`Next: ${nextPrz()}`:'Done for today':`${LT(DY(k).water)} of ${LT(wGoal(k))} L`;$('#fsB').style.width=`${Math.min(100,r*100)}%`;clearTimeout(fsT);if(g3)fsT=setTimeout(()=>{if(!g3||g3.V.pz||wS.tl||wS.drag||view!=='today'&&view!=='garden')return;const h=g3.V.mode;if(h!=='home')return;const c=g3.shot(720,300),u=c.toDataURL('image/jpeg',.8);$('#fsI').src=u;try{localStorage.setItem('planner.farm',u)}catch(e){}g3N=3},2600)}
+try{const u=localStorage.getItem('planner.farm');if(u)$('#fsI').src=u}catch(e){}
+$('#farmS').addEventListener('click',()=>{plink(5);go('garden')});setTimeout(()=>(window.requestIdleCallback||setTimeout)(g3Load),2500);
 ticks.push((dt,ts)=>{
-  if(!g3||!g3V||document.hidden)return;const V=g3.V,q=wS.tl,mv=wS.drag||V.pz||Math.abs(V.tx-V.x)+Math.abs(V.tz-V.z)>.01||gS.rain>0||q;if(RM&&g3N<=0&&!mv)return;
-  if(!mv&&ts-g3F[0]<30)return;const d=Math.min(.06,(ts-g3F[0])/1000||.016);g3F[0]=ts;g3N--;
+  if(!g3||!g3V||document.hidden)return;const V=g3.V;if(gPq&&Date.now()-gPq[1]>1300){const id=gPq[0],ok=Date.now()-gPq[1]<12e4;gPq=0;if(ok){g3Sync();g3.prize(id)}}const q=wS.tl,mv=wS.drag||V.pz||Math.abs(V.tx-V.x)+Math.abs(V.tz-V.z)>.01||gS.rain>0||q;if(RM&&g3N<=0&&!mv)return;
+  /* the frame clock runs on even when we skip, so an idle farm is measured too; left alone it slows down to spare the battery */
+  g3A=lerp(g3A||16,dt*1000,.03);if(!RM&&g3A>30&&(g3.q||0)<2){g3.q=(g3.q||0)+1;g3A=16;g3.size(V.w,V.h,[1.4,1][g3.q-1])}
+  if(mv)g3T0=ts;if(!mv&&ts-g3F[0]<(ts-g3T0>2e4?64:30))return;const d=Math.min(.06,(ts-g3F[0])/1000||.016);g3F[0]=ts;g3N--;
   if(gS.rain>0)gS.rain-=d;
   if(q){const L=g3.D.plants;q.t+=RM?.05:d;const f=clamp(q.t/q.d,0,1)*L.length,n=Math.min(L.length,Math.floor(f)+1),p=L[n-1];if(n!==q.n){q.n=n;plink(n%11,'sine',.05,.2);if(p)$('#gwC').innerHTML=`<b>${fmtDate(p.k)}</b>${n} grown`}g3.reveal(n,f>=L.length?1:f%1*1.3);if(q.t>q.d+.6){wS.tl=null;g3.reveal(1e9,1);$('#gwP').textContent='Watch it grow';wCard()}}
   else if(view==='garden'&&!wS.drag&&Math.abs(wS.v)+Math.abs(wS.vy||0)>4){V.tx+=wS.v*g3.span()*d;V.tz+=(wS.vy||0)*g3.span()*1.6*d;g3.clamp();wS.v*=Math.pow(.02,d);wS.vy=(wS.vy||0)*Math.pow(.02,d)}
-  const a=performance.now();g3.frame(RM?0:d,RM&&!q);
-  /* a slow phone gets a lighter picture, not a stutter */
-  g3A=lerp(g3A||16,d*1000,.06);if(!RM&&mv&&g3A>34&&(g3.q||0)<2){g3.q=(g3.q||0)+1;g3A=16;g3.size(V.w,V.h,[1.4,1][g3.q-1])}
+  g3.frame(RM?0:d,RM&&!q);
 });
 {const el=$('#wld'),cv=$('#cWorld');
 const PT=new Map();let pin=0;
@@ -74,8 +77,8 @@ addEventListener('pointerup',e=>{const had=PT.size;PT.delete(e.pointerId);const 
 const ltr=g=>`${LT(g)} L`;
 function wCard(){
   const G=garden(),p=wS.sel&&G.P.find(p=>p.k+p.kind===wS.sel),el=$('#gwC');if(wS.tl)return;
-  const gf=wS.sel&&GIFTS.find(g=>g[0]===wS.sel);if(gf){const p=G.P.find(p=>p.n===gf[1]&&!gBig(p));el.innerHTML=`<b>${cap(gf[2])}</b>Full day ${gf[1]}${p?`, ${fmtDate(p.k)}. ${ltr(p.l)} brought it back`:''}.`;return}
-  if(!p){const d=G.P.filter(p=>p.dead&&daysBetween(pk(p.dead),today())<30).pop(),n=3-G.run%3,k=tK(),dn=wR(k)>=1,g=giftNext(G.full),lf=wGoal(k)-(DY(k).water||0);el.innerHTML=dn?`<b>${cap((giftAt(G.full)||[,,'one more plant'])[2])} today</b>${g?`Next: ${g[2]}${g[1]-G.full>1?`, in ${g[1]-G.full} full days`:', with your next full day'}.`:'Drag to look around.'}`:g&&g[1]===G.full+1?`<b>Today brings ${g[2]}</b>${ltr(lf)} to go. Drag to look around, tap anything.`:d?`<b>Your ${GNM[d.kind]} can come back</b>${n} more full ${n===1?'day':'days'} in a row.`:`<b>${ltr(lf)} to the next flower</b>${g?`${cap(g[2])} in ${g[1]-G.full} full days.`:'Drag to look around.'}`;return}
+  const pk2=wS.sel&&/^x\d/.test(wS.sel)&&G.P.find(p=>!gBig(p)&&'x'+p.n===wS.sel),gf=wS.sel==='honey'?0:pk2?[0,pk2.n,przAt(pk2.n,pk2.k).t]:wS.sel&&GIFTS.find(g=>g[0]===wS.sel);if(wS.sel==='honey'){const n=cleanAll();el.innerHTML=`<b>${n} ${n===1?'jar':'jars'} of honey</b>One for every day without added sugar. They never go away.`;return}if(gf){const p=G.P.find(p=>p.n===gf[1]&&!gBig(p));el.innerHTML=`<b>${cap(gf[2])}</b>Full day ${gf[1]}${p?`, ${fmtDate(p.k)}. ${ltr(p.l)} brought it back`:''}.`;return}
+  if(!p){const d=G.P.filter(p=>p.dead&&daysBetween(pk(p.dead),today())<30).pop(),n=3-G.run%3,k=tK(),dn=wR(k)>=1,z=przNow(),nz=nextPrz(),lf=wGoal(k)-(DY(k).water||0);el.innerHTML=dn?`<b>${z?cap(z.t):'Full'}, earned today</b>${nz?`Next full day: ${nz}.`:''} Drag to look around.`:`<b>${z?`Today brings ${z.t}`:`${ltr(lf)} to the next flower`}</b>${ltr(lf)} to go.${d?` Your ${GNM[d.kind]} comes back after ${n} more full ${n===1?'day':'days'} in a row.`:' Drag to look around, tap anything.'}`;return}
   const d=DY(p.k),w=wd(p.k),x=[p.kind==='tree'||p.kind==='pond'||p.kind==='lamp'?`${p.run} full days in a row`:`${ltr(p.l)} that day`,w.r!=null?`recovery ${w.r}%`:'',sess(p.k).map(t=>TN[t]||t).join(' and '),d.mood?`felt ${MO[d.mood-1][0].toLowerCase()}`:'',d.sg===1?'no added sugar':''].filter(Boolean).join(', '),g=(d.good||[])[0];
   el.innerHTML=`<b>${cap(GNM[p.kind])}, ${fmtDate(p.k)}</b>${esc(x)}.${g?` Good: ${esc(cutT(String(g),60))}.`:''}${p.dead?` Lost on ${fmtDate(p.dead)}.`:p.back?` Came back on ${fmtDate(p.back)}.`:''}`;
 }
@@ -88,7 +91,7 @@ $('#gwI').addEventListener('click',async()=>{
 });
 $('#gOpen').addEventListener('click',()=>{plink(5);go('garden')});$('#wRun').addEventListener('click',()=>go('garden'));
 /* when to drink the rest: halves of a litre, spaced over what is left of the day, never more than 750 ml an hour */
-function drinkPlan(){const k=tK(),left=(wGoal(k)-(DY(k).water||0))*250,[a,z]=wDay(),wl=DY(k).wl||[],lst=wl.length?wl[wl.length-1][0]:0,now=Math.max(logM(),a),from=Math.max(now,lst?logM()-(Date.now()-lst)/6e4+45:now),end=z-60;if(left<=0)return[];const n=Math.ceil(left/500),gp=(end-from)/n;if(end<=from)return null;if(gp<40)return null;return Array.from({length:n},(_,i)=>[from+gp*i,Math.round(Math.min(500,left-i*500)/10)*10])}
+function drinkPlan(){const k=tK(),v=DY(k).water||0,full=(wGoal(k)-v)*250,[a,z]=wDay(),wl=DY(k).wl||[],lst=wl.length?wl[wl.length-1][0]:0,now=Math.max(logM(),a),from=Math.max(now,lst?logM()-(Date.now()-lst)/6e4+45:now),end=z-60,mk=left=>{const n=Math.ceil(left/500),gp=(end-from)/n;return end<=from||gp<40?null:Array.from({length:n},(_,i)=>[from+gp*i,Math.round(Math.min(500,left-i*500)/10)*10])};if(full<=0)return[];const P=mk(full);if(P)return P;const h=full-wGoal(k)*125;const H=h>0&&mk(h);if(H)H.half=1;return H||null}
 function waterFacts(){
   const K=lastK(43).slice(1).filter(k=>k>cfg.gd.t0&&(DY(k).water||0)>0),D=Array.from({length:7},()=>[]);for(const k of K)D[pk(k).getDay()].push(DY(k).water/4);const avg=D.map(x=>x.length?mean(x):null),F=[],mins=t=>{const d=new Date(t),m=d.getHours()*60+d.getMinutes();return m<cfg.set.roll*60?m+1440:m};
   const FW=K.filter(k=>(DY(k).wl||[]).length>1).map(k=>[mins(Math.min(...DY(k).wl.map(x=>x[0]))),wR(k)>=1,k]);
@@ -98,19 +101,23 @@ function waterFacts(){
   return{avg,F,n:K.length};
 }
 function renderGPage(){
-  g3Host();if(view!=='garden')return;const G=garden(),k=tK(),cur=seedNow(),fullB=G.full-(wR(k)>=1?1:0),done=wR(k)>=1;
+  g3Host();farmStrip();if(view!=='garden')return;const G=garden(),k=tK(),cur=seedNow(),fullB=G.full-(wR(k)>=1?1:0),done=wR(k)>=1;
   $('#gwN').textContent=G.full;$('#gwS').textContent=`full ${G.full===1?'day':'days'}, ${G.alive} ${G.alive===1?'plant':'plants'}`;$('#gwR').textContent=G.rain;wCard();
   const open=SEEDS.filter(x=>x[1]<=fullB).length;$('#gwU').textContent=`${open} of ${SEEDS.length} kinds`;
   const sg=[cur,open,done,!!g3].join();if($('#gwK').dataset.s!==sg){$('#gwK').dataset.s=sg;$('#gwK').innerHTML=SEEDS.map(([i,n])=>`<button data-k="${i}" class="${i===cur?'on':''}" aria-pressed="${i===cur}"${n>fullB||done?n>fullB?' disabled':' data-done':''}><canvas width="136" height="156"></canvas>${n>fullB?`${n-fullB} more`:cap(GNM[i])}</button>`).join('');if(g3&&!g3T){g3T=g3.thumbs(SEEDS.map(x=>x[0]),156);g3N=4}document.querySelectorAll('#gwK canvas').forEach((cv,i)=>{const c=cv.getContext('2d');if(g3){const t=g3T[SEEDS[i][0]];c.drawImage(t,(136-t.width)/2,0);return}c.setTransform(2,0,0,2,0,0);gFlower(c,34,77,54,SEEDS[i][0],0,0,1.15,false)})}
   const[a,z]=wDay(),A=Math.min(a,...(DY(k).wl||[]).map(x=>{const d=new Date(x[0]),m=d.getHours()*60+d.getMinutes();return m<cfg.set.roll*60?m+1440:m})),X=m=>clamp((m-A)/(z-A),0,1)*92+4,wl=DY(k).wl||[];
   $('#dkL').innerHTML=wl.map(([t,ml])=>{const d=new Date(t),m0=d.getHours()*60+d.getMinutes(),m=m0<cfg.set.roll*60?m0+1440:m0;return`<i style="left:${X(m)}%;height:${clamp(ml/18,8,40)}px" title="${ml} ml at ${fmtT(m0)}"></i>`}).join('')+`<u style="left:${X(logM())}%"></u><span style="left:7%">${fmtT(Math.round(A)%1440)}</span><span style="left:92%">${fmtT(Math.round(z)%1440)}</span>`;
-  const P=drinkPlan();$('#dkN').innerHTML=P===null?'<span class="sub">Too late to catch up safely. One glass, and a fresh start tomorrow.</span>':P.length?P.map(([m,ml],i)=>`<button class="chip${i?'':' ex'}" data-ml="${ml}"${i?' disabled':''} style="--c:${COL.sky}"><b>${ml} ml</b><em>${m-logM()<8?'now':fmtT(Math.round(m/5)*5%1440)}</em></button>`).join(''):'<span class="sub">Done for today. Drink only if you are thirsty.</span>';
-  if(document.activeElement!==$('#dkB'))$('#dkB').value=cfg.gd.b||750;
+  const P=drinkPlan();$('#dkN').innerHTML=(P&&P.half?'<span class="sub" style="flex-basis:100%">All of it is too much this late. This keeps every plant alive.</span>':'')+(P===null?'<span class="sub">Too late to catch up safely. One glass, and a fresh start tomorrow.</span>':P.length?P.map(([m,ml],i)=>`<button class="chip${i?'':' ex'}" data-ml="${ml}"${i?' disabled':''} style="--c:${COL.sky}"><b>${ml} ml</b><em>${m-logM()<8?'now':fmtT(Math.round(m/5)*5%1440)}</em></button>`).join(''):'<span class="sub">Done for today. Drink only if you are thirsty.</span>');
+  $('#gwB').textContent=`${cfg.gd.b||750} ml`;$('#gwB').dataset.ml=cfg.gd.b||750;if(document.activeElement!==$('#dkB'))$('#dkB').value=cfg.gd.b||750;
   const F=waterFacts(),mx=Math.max(cfg.set.water/4,...F.avg.map(x=>x||0));$('#wkB').setAttribute('aria-label','Average litres by weekday');$('#wkB').innerHTML=Array.from({length:7},(_,i)=>(cfg.set.ws+i)%7).map(d=>{const v=F.avg[d],r=v==null?0:v/(cfg.set.water/4);return`<div><i style="height:${r?v/mx*100:0}%;--c:${v==null?'rgba(255,255,255,.12)':r>=1?COL.mint:r>=.75?COL.sky:COL.sun}"></i>${DN[d]}</div>`}).join('');
   $('#wkT').innerHTML=F.F.length?F.F.map(esc).join('<br>'):`After two weeks of logging, this shows which days and hours let you down. ${F.n} ${F.n===1?'day':'days'} so far.`;
   const R=[],bar=(n,v,t,c)=>R.push(`<div>${n}<span>${v} of ${t}</span><span class="tgb" style="--c:${c}"><i style="width:${v/t*100}%"></i></span></div>`),ns=SEEDS.find(x=>x[1]>G.full),nm=[7,14,21,30,50,75,100].find(x=>x>G.run),dead=G.P.some(p=>p.dead&&daysBetween(pk(p.dead),today())<30);
-  if(dead)bar('A lost plant comes back',G.run%3,3,COL.coral);if(G.rain<3)bar('A barrel of rain',G.full%5,5,COL.sky);if(ns)bar(`${cap(GNM[ns[0]])} seeds`,G.full,ns[1],COL.lilac);if(nm)bar(`${nm===14?'A pond':nm===30?'A lantern':'A tree'}, full days in a row`,G.run,nm,COL.mint);const GN=GIFTS.filter(g=>g[1]>G.full).slice(0,5);$('#gwX').innerHTML=GN.map(g=>{const n=g[1]-G.full;return`<div>${cap(g[2])}<span>${n===1?done?'next full day':'today':`${n} full days`}</span></div>`}).join('')+R.join('');
+  if(dead)bar('A lost plant comes back',G.run%3,3,COL.coral);if(G.rain<3)bar('A barrel of rain',G.full%5,5,COL.sky);if(ns)bar(`${cap(GNM[ns[0]])} seeds`,G.full,ns[1],COL.lilac);if(nm)bar(`${'A tree'}, full days in a row`,G.run,nm,COL.mint);const GN=GIFTS.filter(g=>g[1]>G.full).slice(0,5);if(G.full>=26)GN.unshift([0,Math.max(32,G.full+1),'A prize you pick, almost every full day']);pickUI();$('#gwX').innerHTML=GN.map(g=>{const n=g[1]-G.full;return`<div>${cap(g[2])}<span>${n===1?done?'next full day':'today':`${n} full days`}</span></div>`}).join('')+R.join('');
 }
+/* from day 32: two cards, one prize */
+function pickUI(){const z=przNow(),el=$('#gwP2'),on=z&&z.pick;el.classList.toggle('hide',!on);if(!on)return;const k=tK(),sg=[k,z.kind,!!g3].join();if(el.dataset.s===sg)return;el.dataset.s=sg;$('#gwP3').innerHTML=pairOf(k).map(id=>`<button data-p="${id}" class="${id===z.kind?'on':''}" aria-pressed="${id===z.kind}"><canvas width="240" height="180"></canvas>${cap(prT(id))}</button>`).join('');if(g3)$('#gwP3').querySelectorAll('canvas').forEach((c,i)=>{const t=g3.propThumb(pairOf(k)[i],240,180);c.getContext('2d').drawImage(t,0,0)});g3N=4}
+$('#gwP3').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const s=snapshot(['d'+tK()]);mutDay(tK(),d=>{d.gp=b.dataset.p});plink(7);buzz(12);if(g3)g3.sg='';renderWater();if(wR(tK())>=1)gPrize();toast(`Today's prize: ${prT(b.dataset.p)}`,s)});
+$('#gwD').addEventListener('click',e=>{const b=e.target.closest('[data-ml]');if(b)addWater(+b.dataset.ml,tK())});
 $('#gwK').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;if(b.dataset.done!=null){toast('Today is already planted. Pick again tomorrow');return}const s=snapshot(['d'+tK()]);mutDay(tK(),d=>{d.gs=b.dataset.k});plink(7);buzz(12);renderWater();toast(`Today grows a ${GNM[b.dataset.k]}`,s)});
 $('#dkN').addEventListener('click',e=>{const b=e.target.closest('[data-ml]');if(b)addWater(+b.dataset.ml,tK())});
 $('#dkF').addEventListener('submit',e=>{e.preventDefault();const v=Math.round(+$('#dkB').value);if(!(v>=100&&v<=2000))return;const s=snapshot(['cfg']);mutCfg(c=>{c.gd={...c.gd,b:v}});$('#dkB').blur();renderWater();toast(`${v} ml is on your garden buttons now`,s)});

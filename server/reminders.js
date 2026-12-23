@@ -82,20 +82,22 @@ export function due(s) {
   const y = v.D(addK(day, -1)), g0 = (cfg.gd || {}).t0, yr = (y.water || 0) / (y.wg || goal);
   const G = s.gard || (g0 ? grow(v.D, g0 > addK(day, -8) ? g0 : addK(day, -8), day, goal) : { alive: 0, run: 0, rain: 0, full: 0, last: null }), alive = G.alive > 0, NM = { daisy: 'daisy', sun: 'sunflower', tulip: 'tulip', lav: 'lavender', poppy: 'poppy', bell: 'bluebell', rose: 'rose', jas: 'jasmine', hib: 'hibiscus', iris: 'iris', lily: 'lily', lotus: 'lotus', moon: 'moonflower', gold: 'golden sunflower', tree: 'tree', pond: 'pond', lamp: 'lantern' };
   if (on('gard') && G.last && G.last.k === addK(day, -1) && lm >= woke + 10 && lm < woke + 240) {
-    const e = G.last, ng = giftNext(G.full || 0), nx = ng && ng[1] === G.full + 1 ? `A full day today brings ${ng[2]}.` : "Today's seed is in the pot.", won = giftAt(G.full), go = (t, b) => nag(`gard:${day}`, t, b, 'water', { ttl: 10800, actions: SIP });
+    const e = G.last, ng = giftNext(G.full || 0), nx = ng && ng[1] === G.full + 1 ? `A full day today brings ${ng[2]}.` : G.full >= 31 ? 'A full day today lets you pick a prize.' : "Today's seed is in the pot.", won = giftAt(G.full), go = (t, b) => nag(`gard:${day}`, t, b, 'water', { ttl: 10800, actions: SIP });
     if (e.t === 'grew') go(e.mark ? `A new ${NM[e.mark]} in your garden` : e.back ? `Your ${NM[e.back]} came back to life` : won ? `You earned ${won[2]}`: G.run > 1 ? `${G.run} full days in a row` : `Your ${NM[e.kind]} opened`, `${L(y.water)} L yesterday.${e.rain ? ' You saved a barrel of rain too.' : ''} ${nx} Start with 500 ml.`);
     else if (e.t === 'saved') go('Your saved rain did its job', `${L(y.water || 0)} of ${L(y.wg || goal)} L yesterday, and nothing died. ${G.rain ? `${G.rain} left.` : 'That was the last one.'} 500 ml now.`);
     else if (e.t === 'died') go(`Your ${NM[e.kind] || 'plant'} died last night`, `${L(y.water || 0)} of ${L(y.wg || goal)} L yesterday. Three full days in a row bring it back. 500 ml now.`);
-    else if (e.t === 'dry' && !alive) go('Your garden is bare', 'Plant the first flower today: 500 ml now.');
+    else if (e.t === 'dry' && !alive) go('A fresh start', 'Plant the first flower today: 500 ml now.');
   }
   if (on('water') && left > 0 && lm >= woke + 15 && lm < stop) {
     const past = Object.keys(s.sent).filter(k => k.startsWith(`water:${day}:`)), drink = Math.max(0, ...(d.wl || []).map(x => +x[0] || 0)), last = Math.max(drink, s.sent[`gard:${day}`] || 0, ...past.map(k => s.sent[k])), hrs = (stop + 45 - lm) / 60, pace = goal * Math.min(1, (lm - woke) / (stop - woke - 45)), save = goal * .5 - have, big = pace - have >= 1.5;
-    if (s.now - last >= N.wev * 6e4) {
+    /* after days of silence, two a day are enough */
+    const gone = have === 0 && [1, 2, 3].every(i => !(v.D(addK(day, -i)).water > 0)), pz = giftNext(G.full || 0), prize = pz && pz[1] === G.full + 1 ? pz[2] : '';
+    if (s.now - last >= N.wev * 6e4 && !(gone && past.length > 1)) {
       const [t, b2] = left > hrs * 3 && hrs < 3 ? ['One glass before bed', `${L(have)} of ${L(goal)} L. Too late to catch up safely, so have one and start fresh tomorrow.`]
         : save > 0 && hrs < 6 && alive ? G.rain ? ['Tonight may cost you saved rain', `${L(save)} L more keeps it. Sip it, starting with 500 ml.`] : ['A plant dies tonight', `Unless you drink ${L(save)} L more. Sip it, starting with 500 ml.`]
-        : !have ? [['First water of the day', `Today's seed is dry. ${L(goal)} L to go, start with 500 ml.`], ['Still nothing to drink?', 'The soil is cracking. 500 ml, right now.'], ['Your garden is dying of thirst', `Not one drop yet. 500 ml, then ${L(goal - 2)} L to go.`]][Math.min(2, past.length)]
+        : !have ? gone ? [['The farm kept your place', 'Everything you earned is still there. 500 ml starts it again.'], ['One bottle brings some green back', '500 ml. That is all for now.']][past.length] : [['First water of the day', prize ? `Today's prize: ${prize}. Start with 500 ml.` : `${L(goal)} L today. Start with 500 ml.`], ['Still dry', '500 ml, and the first patch turns green.'], ['The pot is waiting', `Nothing in yet. 500 ml gets you moving.`], ['Fill a bottle now', 'Keep it where you can see it. Sip, no rush.'], ['A glass counts', '250 ml is a start. The rest can follow.']][past.length % 5]
         : pace - have >= goal * .25 ? ['Your garden is drying out', `${L(have)} of ${L(goal)} L. Have 500 ml now.`]
-        : left <= 3 ? ['Almost in bloom', `${L(left)} L and today's flower opens.`]
+        : left <= 3 ? ['Almost there', `${L(left)} L and ${prize ? `you earn ${prize}` : "today's flower opens"}.`]
         : ['Time to drink', `${L(have)} of ${L(goal)} L. ${big ? '500' : '250'} ml keeps you on pace.`];
       nag(`water:${day}:${past.length + 1}`, t, b2, 'water', { ttl: Math.min(N.wev, 90) * 60, actions: SIP });
     }

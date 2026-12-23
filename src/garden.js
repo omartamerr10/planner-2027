@@ -1,11 +1,14 @@
 /* ---------- water: a garden that lives on what you drink ----------
    d.water counts 250 ml glasses, d.wl keeps each drink [time, ml]. The garden is worked out from the days, never stored:
    reach the goal and something new grows for good, under three quarters it wilts, under half (or two dry days in a row) a plant dies */
-const LT=g=>String(Math.round((g||0)/4*100)/100),wGoal=k=>DY(k).wg||cfg.set.water,wR=k=>(DY(k).water||0)/wGoal(k);
+const LT=g=>String(Math.round((g||0)/4*100)/100),wGoal=k=>k===tK()?cfg.set.water:DY(k).wg||cfg.set.water,wR=k=>(DY(k).water||0)/wGoal(k);
 /*@@NATURE*/
 const GNM={daisy:'daisy',sun:'sunflower',tulip:'tulip',lav:'lavender',poppy:'poppy',bell:'bluebell',rose:'rose',jas:'jasmine',hib:'hibiscus',iris:'iris',lily:'lily',lotus:'lotus',moon:'moonflower',gold:'golden sunflower',tree:'tree',pond:'pond',lamp:'lantern'},gBig=p=>['tree','pond','lamp'].includes(p.kind);
 let gdC=null;
 function garden(){const t=tK(),t0=cfg.gd.t0;let n=0,x=0;for(const k in days){n++;x+=days[k].t||0}const sig=[t,t0,cfg.set.water,n,x].join();return gdC&&gdC.sig===sig?gdC:gdC={sig,...grow(k=>days[k],t0,t,cfg.set.water)}}
+const prT=id=>(PICKS.find(x=>x[0]===id)||[])[1]||'';
+/* the prize of full day n, which falls on day k: fixed at first, and from day 32 yours to pick */
+const przAt=(n,k)=>{const g=giftAt(n);if(g)return{id:g[0],t:g[2],n};if(n<32)return null;const id=DY(k).gp||pairOf(k)[0];return{id:'x'+n,kind:id,t:prT(id),n,pick:1}},przNow=()=>{const G=garden(),k=tK();return przAt(G.full+(wR(k)>=1?0:1),k)},nextPrz=()=>{const G=garden(),n=G.full+1,g=giftAt(n);return g?g[2]:n>31?'a prize you pick':''};
 const seedNow=()=>seedOf(DY(tK()),tK(),garden().full-(wR(tK())>=1?1:0));
 /* how far into the waking day it is, so the garden knows if you are behind */
 const wDay=()=>{const s=wd(tK()).s,n=typeof NP==='function'?NP():{q1:480,q0:60},up=m=>m<cfg.set.roll*60?m+1440:m;let a=s&&s.w!=null?s.w:up(n.q1),z=up(n.q0);if(z<=a+360)z=a+900;return[a,z]};
@@ -80,11 +83,11 @@ scene($('#cGard'),(s,dt)=>{
 const treeAge=p=>.55+.45*clamp(daysBetween(pk(p.k),today())/21,0,1);
 let gK=null;const gDay=()=>gK&&gK!==tK()&&gK===key(addD(today(),-1))?gK:tK();
 function renderWater(){
-  const k=gDay(),t=tK(),old=k!==t,d=DY(k),v=d.water||0,go2=wGoal(k),r=v/go2,G=garden(),left=Math.max(0,go2-v),[a,z]=wDay(),hrs=Math.max(0,(z-logM())/60),nm=GNM[seedNow()];
+  const k=gDay(),t=tK(),old=k!==t,d=DY(k),v=d.water||0,go2=wGoal(k),r=v/go2,G=garden(),left=Math.max(0,go2-v),[a,z]=wDay(),hrs=Math.max(0,(z-logM())/60),nm=GNM[seedNow()],pz=przNow(),nz=nextPrz(),gone=!v&&G.full>0&&[1,2,3].every(i=>!DY(key(addD(today(),-i))).water);
   $('#wVal').innerHTML=`${LT(v)}<small>of ${LT(go2)} L${old?' yesterday':''}</small>`;
   const can=hrs*3,half=go2*.5-v;/* three glasses an hour is the most it will ever ask for */
-  $('#wSay').textContent=old?'Forgot to log yesterday? Add it here, only what you really drank.':r>=1?`Today's ${nm} is in bloom. It stays.`:left>can&&hrs<3?`Too late to catch up safely. One glass now, and a fresh start tomorrow.`:half>0&&hrs<6&&G.alive?G.rain?`${LT(half)} L more, or tonight costs you a barrel of rain.`:`${LT(half)} L more or a plant dies tonight.`:wThirst()>.55?`It is drying out. ${LT(left)} L to go.`:v?giftNext(G.full)&&giftNext(G.full)[1]===G.full+1?`${LT(left)} L to go. Today's prize: ${giftNext(G.full)[2]}.`:`${LT(left)} L to go and today's ${nm} opens.`:G.last&&G.last.k===key(addD(today(),-1))&&G.last.t==='died'?`Your ${GNM[G.last.kind]} died last night. Three full days in a row bring it back.`:G.last&&G.last.k===key(addD(today(),-1))&&G.last.t==='saved'?`Saved rain kept your garden alive last night. Start with 500 ml.`:`Today's seed is waiting. Start with 500 ml.`;
-  $('#wRun').innerHTML=`<b>${G.run}</b>${G.run===1?'full day':'full days'} in a row<br>${G.alive} alive${G.rain?`, ${G.rain} rain saved`:''}`;$('#wB3').textContent=`${cfg.gd.b||750} ml`;$('#wB3').dataset.ml=cfg.gd.b||750;g3Sync();renderGPage();
+  $('#wSay').textContent=old?'Forgot to log yesterday? Add it here, only what you really drank.':r>=1?`${pz?`You earned ${pz.t}. `:''}${nz?`Next: ${nz}.`:''}`:gone?`Welcome back. Everything you earned is still here. One full day turns it green again.`:left>can&&hrs<3?half>0&&half<=can?`${LT(half)} L more keeps every plant alive. No need to chase the rest tonight.`:`Too late to catch up safely. One glass now, and a fresh start tomorrow.`:half>0&&hrs<6&&G.alive?G.rain?`${LT(half)} L more, or tonight costs you a barrel of rain.`:`${LT(half)} L more or a plant dies tonight.`:wThirst()>.55?`It is drying out. ${LT(left)} L to go.`:pz&&(v||!(G.last&&G.last.k===key(addD(today(),-1))&&/died|saved/.test(G.last.t)))?`${LT(left)} L to go. Today's prize: ${pz.t}${r>=.2?`, ${Math.floor(r*10)*10}% built`:''}.`:v?`${LT(left)} L to go and today's ${nm} opens.`:G.last&&G.last.k===key(addD(today(),-1))&&G.last.t==='died'?`Your ${GNM[G.last.kind]} died last night. Three full days in a row bring it back.`:G.last&&G.last.k===key(addD(today(),-1))&&G.last.t==='saved'?`Saved rain kept your garden alive last night. Start with 500 ml.`:`Today's seed is waiting. Start with 500 ml.`;
+  $('#wRun').innerHTML=`<b>${G.full}</b>full ${G.full===1?'day':'days'}<br>${G.run?`${G.run} in a row`:'so far'}${G.rain?`, ${G.rain} rain saved`:''}`;$('#wB3').textContent=`${cfg.gd.b||750} ml`;$('#wB3').dataset.ml=cfg.gd.b||750;g3Sync();renderGPage();
   $('#wWk').innerHTML=Array.from({length:7},(_,i)=>key(addD(today(),i-6))).map((q,i)=>{const x=wR(q);return`<button data-k="${q}" class="${q===k?'on':''}"${i<5?' disabled':''} aria-label="${esc(fmtDate(q))}, ${LT(DY(q).water)} litres"><i style="--v:${Math.min(100,x*100)}%;--c:${x>=1?COL.mint:x>=.75?COL.sky:x>=.5?COL.sun:COL.coral}"></i>${i===6?'Today':DN[pk(q).getDay()].slice(0,3)}</button>`}).join('');
   $('#wMinus').disabled=!v;$('#wMinus').style.opacity=v?1:.35;
 }
@@ -93,7 +96,7 @@ function addWater(ml,k=gDay()){
   mutDay(k,d=>{d.water=Math.round(clamp((d.water||0)+ml/250,0,40)*100)/100;d.wg=cfg.set.water;if(k===tK())(d.wl=Array.isArray(d.wl)?d.wl:[]).push([now,ml])});
   const v=DY(k).water,hr=(DY(k).wl||[]).filter(x=>now-x[0]<36e5).reduce((a,x)=>a+x[1],0);gS.len=1+Math.min(1.6,ml/500);gS.rain=RM?0:gS.len;if(g3&&!RM&&k===tK())g3.rain(gS.len+.6);gS.bump.v+=40+ml/12;plink(clamp(Math.round(v/g0*10),0,10));buzz(12);
   renderWater();renderToday();renderHero();renderNums();renderLife();
-  if(was<g0&&v>=g0){setTimeout(()=>{elBurst($('#wVal'),[COL.sky,COL.mint,COL.sun],54);plink(10)},900);const G=garden(),L=G.last||{},nw=SEEDS.find(x=>x[1]===G.full&&x[1]),gf=giftAt(G.full);gPrize();toast(gf?`Full. You earned ${gf[2]}`:L.mark?`${G.run} full days in a row. A new ${GNM[L.mark]} in your garden`:L.back?`Three in a row. Your ${GNM[L.back]} came back to life`:nw?`Full. You unlocked the ${GNM[nw[0]]}`:L.rain?'Full. You also saved a barrel of rain':`Full. Your ${GNM[L.kind]||'flower'} took root`,s)}
+  if(was<g0&&v>=g0){setTimeout(()=>{elBurst($('#wVal'),[COL.sky,COL.mint,COL.sun],54);plink(10)},900);const G=garden(),L=G.last||{},nw=SEEDS.find(x=>x[1]===G.full&&x[1]),pz=przAt(G.full,k),W=[pz&&'You earned '+pz.t,L.back&&`your ${GNM[L.back]} came back to life`,L.mark&&`${G.run} in a row earned a tree`,nw&&`${GNM[nw[0]]} seeds unlocked`,L.rain&&'a barrel of rain saved'].filter(Boolean);if(k===tK())gPrize();toast(W.length?`${W[0].charAt(0).toUpperCase()+W[0].slice(1)}${W.length>1?'. Also: '+W.slice(1).join(', '):''}`:`Full. Your ${GNM[L.kind]||'flower'} took root`,s)}
   else toast(k===tK()&&hr>1000?`${(hr/1000).toFixed(1)} L within an hour is a lot. Sip slowly for a while`:`${ml} ml logged`,s);
 }
 const setWater=n=>n>0?addWater(n*250):unWater();

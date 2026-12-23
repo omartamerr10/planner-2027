@@ -4,7 +4,7 @@ const K=i=>new Date(Date.UTC(2026,10,1+i)).toISOString().slice(0,10),run=(s,seed
 let g=run('FFFF.');ok('today open does not count against',g.run===4&&g.alive===4&&g.last.t==='grew',g);
 g=run('FFFZF');ok('a bad day kills one',g.lost===1&&g.alive===3&&g.run===1,g);
 g=run('FFFDF');ok('one dry day only wilts',g.lost===0,g);g=run('FFFDDF');ok('two dry days kill',g.lost===1,g);
-g=run('FFFHF');ok('three quarters holds',g.lost===0&&g.run===1,g);
+g=run('FFFHF');ok('three quarters pauses the run',g.lost===0&&g.run===4,g);
 g=run('FFFFFZF');ok('rain saves, then is gone',g.lost===0&&g.saved===1&&g.rain===0,g);
 g=run('FFFFFZZF');ok('second bad day costs a plant',g.lost===1&&g.saved===1,g);
 g=run('F'.repeat(40));ok('three barrels at most',g.rain===3&&g.full===40,g);
@@ -14,6 +14,7 @@ g=run('FFZ'+'Z'.repeat(32)+'FFF');ok('nothing older than 30 days returns',g.lost
 g=run('ZF');ok('first day is free',g.lost===0&&g.alive===1,g);
 g=run('F'.repeat(8)+'Z'.repeat(30)+'F');ok('never below zero',g.alive>=1&&g.lost<=9,g);
 g=run('FFFF',{0:'rose',3:'rose'});ok('locked seed is ignored, open one grows',g.P[0].kind!=='rose'&&g.P[3].kind==='rose',g.P);
+g=run('F'.repeat(9)+'.'.repeat(30)+'F');ok('being away stops costing after three days',g.lost+g.saved<=3&&g.last.t==='grew',g);
 ok('seeds are in order',SEEDS.every((x,i)=>!i||x[1]>=SEEDS[i-1][1]));
 ok('hour',sweetHour([1320,1330,1350,600])===1330&&sweetHour([600,800,1000,1300])===null&&sweetHour([1320,1330,1340])===null);
 console.log('failed:',bad);process.exit(bad?1:0);
