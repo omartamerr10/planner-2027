@@ -1,2 +1,8 @@
 .wrangler/
 node_modules/
+
+src/out.html
+src/tests/*.png
+src/tests/real.json
+src/tests/whoop.json
+fda-nutrient-database/

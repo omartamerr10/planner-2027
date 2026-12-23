@@ -1,0 +1,342 @@
+<dialog id="evDlg"><form method="dialog" id="evForm">
+  <h3 id="evH">Event</h3>
+  <label>Title<input class="in" id="evTitle" required maxlength="120" autocomplete="off"></label>
+  <div class="two"><label>Date<input class="in" type="date" id="evDate" required></label><label>Length<select class="in" id="evDur"></select></label></div>
+  <label class="chk"><input type="checkbox" id="evAll"> All day</label>
+  <div class="two" id="evTimeRow"><label>Starts<input class="in" type="time" id="evStart" step="900"></label><div></div></div>
+  <label>Repeats<select class="in" id="evRep"><option value="none">Does not repeat</option><option value="daily">Every day</option><option value="custom">On these days</option></select></label>
+  <div class="dchips hide" id="evDays"></div>
+  <div class="dfoot"><div class="l"><button type="button" class="btn sm" id="evDel" style="color:#ffc2cd">Delete</button><button type="button" class="btn sm hide" id="evSkip">Skip this day</button></div><button type="button" class="btn" id="evCancel">Cancel</button><button class="btn pri" id="evSave">Save</button></div>
+</form></dialog>
+
+<dialog id="setDlg"><form method="dialog" id="setForm">
+  <h3>Settings</h3>
+  <div class="two"><label>Water target (glasses)<input class="in" type="number" id="sWater" min="1" max="20"></label><label>Protein target (g)<input class="in" type="number" id="sProt" min="10" max="500"></label></div>
+  <div class="two"><label>Sessions a week<input class="in" type="number" id="sTrain" min="1" max="14"></label><label>Time format<select class="in" id="sClock"><option value="12">1:30pm</option><option value="24">13:30</option></select></label></div>
+  <div class="two"><label>Week starts on<select class="in" id="sWs"><option value="6">Saturday</option><option value="0">Sunday</option><option value="1">Monday</option></select></label><label>Weekend<select class="in" id="sWe"><option value="5,6">Fri and Sat</option><option value="6,0">Sat and Sun</option></select></label></div>
+  <label>Backup<textarea class="in" id="sJson" rows="3" placeholder="Paste a backup here to restore it"></textarea></label>
+  <div class="dfoot"><div class="l"><button type="button" class="btn sm" id="sCopy">Copy backup</button><button type="button" class="btn sm" id="sLoad">Restore</button></div><button type="button" class="btn" id="sCancel">Cancel</button><button class="btn pri">Save</button></div>
+  <div class="sub" id="sInfo"></div>
+</form></dialog>
+
+<dialog id="txtDlg"><form method="dialog" id="txtForm">
+  <h3 id="txtH">Rename</h3>
+  <label><span id="txtL">Name</span><input class="in" id="txtIn" required maxlength="120" autocomplete="off"></label>
+  <div class="dfoot"><button type="button" class="btn" id="txtCancel">Cancel</button><button class="btn pri">Save</button></div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status"><span id="toastTx"></span><button class="btn sm" id="toastUndo">Undo</button></div>
+
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pk=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+const tK=()=>key(today());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ML=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const daysBetween=(a,b)=>Math.round((b-a)/864e5);
+
+/* ---------- state ---------- */
+const DEF=()=>({t:0,set:{water:8,protein:180,train:5,ws:6,we:[5,6],clock:12},
+  habits:[{id:'h1',name:'Train (gym or handball)'},{id:'h2',name:'Hit protein target'},{id:'h3',name:'Read before bed'},{id:'h4',name:'Phone down by 10'},{id:'h5',name:'Plan tomorrow'}],
+  streaks:[{id:'s1',name:'No scrolling in bed',start:null,best:0},{id:'s2',name:'No sugar on weekdays',start:null,best:0}],
+  list:[],
+  rec:[{id:'x1',title:'Gym',days:[0,1,2,3,4],start:1080,dur:90,from:'2026-01-01',skip:[],s:1},{id:'x2',title:'Deep work',days:[0,1,2,3,4],start:600,dur:120,from:'2026-01-01',skip:[],s:1},{id:'x3',title:'Walk',days:[0,1,2,3,4,5,6],start:420,dur:30,from:'2026-01-01',skip:[],s:1},{id:'x4',title:'Plan the week',days:[5],start:1200,dur:30,from:'2026-01-01',skip:[],s:1}],
+  goals:[{id:'g1',name:'Goal',steps:[{id:'a1',t:'First step',d:0}]}]});
+const fixCfg=c=>{const d=DEF();c=c&&typeof c==='object'?c:{};const o={...d,...c};o.set={...d.set,...(c.set||{})};for(const k of['habits','streaks','list','rec','goals'])if(!Array.isArray(o[k]))o[k]=d[k];o.t=+c.t||0;return o};
+const newDay=()=>({t:0,water:0,sleep:null,protein:0,h:{},done:{},train:[],ev:[]});
+const fixDay=d=>{const n=newDay();d=d&&typeof d==='object'?d:{};const o={...n,...d};if(!o.h||typeof o.h!=='object')o.h={};if(!o.done||typeof o.done!=='object')o.done={};if(!Array.isArray(o.train))o.train=[];if(!Array.isArray(o.ev))o.ev=[];o.t=+d.t||0;return o};
+
+let cfg=DEF();
+const days={};
+const DY=k=>days[k]||newDay();
+let weekOff=0,selGoal=null,heatYear=null;
+let whoop={state:'loading',rec:[],sleep:[],cyc:[]};
+
+/* ---------- storage ---------- */
+const LS='planner2027.v1';
+let db=null,col=null,base='',ready=false,mode='init';
+const dirty=new Set(),inflight=new Set();
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify({cfg,days}))}catch(e){}};
+const loadLocal=()=>{try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){if(j.cfg)cfg=fixCfg(j.cfg);if(j.days)for(const k in j.days)if(/^\d{4}-\d\d-\d\d$/.test(k))days[k]=fixDay(j.days[k])}}catch(e){}};
+let flushT=0;
+const schedule=()=>{clearTimeout(flushT);flushT=setTimeout(flush,600)};
+function markDirty(id){dirty.add(id);saveLocal();setSync();schedule()}
+function docData(id){return id==='cfg'?cfg:days[id.slice(1)]}
+function flush(){
+  if(!ready||!db)return;
+  for(const id of [...dirty]){
+    if(inflight.has(id))continue;
+    const data=docData(id);if(!data){dirty.delete(id);continue}
+    if(id==='cfg')pinStreaks();
+    dirty.delete(id);inflight.add(id);setSync();
+    let tries=0;
+    const go=()=>db.doc(base+'/'+id).set(clone(data)).then(()=>{inflight.delete(id);setSync();if(dirty.has(id))schedule()}).catch(e=>{
+      if(e&&e.code==='unavailable'&&tries++<1){setTimeout(go,800+Math.random()*800);return}
+      inflight.delete(id);dirty.add(id);mode=(e&&e.code==='quota_exceeded')?'full':'err';setSync();
+    });
+    go();
+  }
+}
+function setSync(){
+  const el=$('#sync'),tx=$('#syncTxt');let c='',t='';
+  if(mode==='local'){t='Saved on this device';c=''}
+  else if(mode==='err'){t='Not saved yet, retrying';c='err'}
+  else if(mode==='full'){t='Storage full';c='err'}
+  else if(mode==='slow'){t='Offline, saved on this device';c='busy'}
+  else if(!ready){t='Loading…';c='busy'}
+  else if(dirty.size||inflight.size){t='Saving…';c='busy'}
+  else{t='Synced';c='ok'}
+  el.className='sync '+c;tx.textContent=t;el.title=t;
+}
+function applyDoc(id,data){
+  const isC=id==='cfg';if(!isC&&!/^d\d{4}-\d\d-\d\d$/.test(id))return;
+  const local=isC?cfg:days[id.slice(1)];
+  const rt=+data.t||0,lt=local?(+local.t||0):0;
+  if(rt>lt){dirty.delete(id);if(isC)cfg=fixCfg(clone(data));else days[id.slice(1)]=fixDay(clone(data))}
+  else if(rt<lt&&!dirty.has(id)&&!inflight.has(id))dirty.add(id);
+}
+async function initDb(){
+  if(!window.claude||!window.claude.use){mode='local';setSync();return}
+  let dbx=null,user=null;
+  try{[dbx,user]=await Promise.all([claude.use('db'),claude.use('user')])}catch(e){}
+  let id=null;
+  if(dbx&&user){try{id=await user.id()}catch(e){}}
+  if(!dbx||!id){mode='local';setSync();return}
+  db=dbx;base='data/users/'+id;col=db.collection(base);
+  const timer=setTimeout(()=>{if(!ready){mode='slow';setSync()}},10000);
+  col.onSnapshot(snap=>{
+    const seen=new Set();
+    for(const d of snap.docs){if(!d.exists)continue;seen.add(d.id);applyDoc(d.id,d.data()||{})}
+    if(!snap.metadata.fromCache){
+      if(!ready){ready=true;clearTimeout(timer);if(mode!=='err'&&mode!=='full')mode='ok';
+        if(cfg.t>0&&!seen.has('cfg'))dirty.add('cfg');
+        for(const k in days)if(days[k].t>0&&!seen.has('d'+k))dirty.add('d'+k);
+      }else if(mode==='slow')mode='ok';
+      flush();
+    }
+    saveLocal();setSync();renderAll();
+  },e=>{clearTimeout(timer);mode='local';ready=false;setSync()});
+}
+
+/* ---------- mutations + undo ---------- */
+let undoSnap=null,toastT=0;
+function snapshot(ids){const s={};for(const id of ids){const d=docData(id);s[id]=d?clone(d):null}return s}
+function toast(msg,snap){
+  $('#toastTx').textContent=msg;undoSnap=snap||null;$('#toastUndo').classList.toggle('hide',!snap);
+  $('#toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('show'),6000);
+}
+$('#toastUndo').addEventListener('click',()=>{
+  if(!undoSnap)return;const now=Date.now();
+  for(const id in undoSnap){const v=undoSnap[id];if(id==='cfg')cfg=fixCfg({...(v||DEF()),t:now});else days[id.slice(1)]=fixDay({...(v||newDay()),t:now});dirty.add(id)}
+  undoSnap=null;$('#toast').classList.remove('show');saveLocal();setSync();schedule();renderAll();
+});
+function mutCfg(fn){fn(cfg);cfg.t=Date.now();markDirty('cfg')}
+function mutDay(k,fn){const d=days[k]||(days[k]=newDay());fn(d);d.t=Date.now();markDirty('d'+k)}
+
+/* ---------- time + events ---------- */
+const fmtT=m=>{if(m==null)return'All day';const h=Math.floor(m/60)%24,mm=m%60;if(cfg.set.clock==24)return`${pad(h)}:${pad(mm)}`;const ap=h<12?'am':'pm',h12=h%12||12;return mm?`${h12}:${pad(mm)}${ap}`:`${h12}${ap}`};
+const fmtDur=m=>m<60?`${m} min`:(m%60?`${Math.floor(m/60)}h ${m%60}m`:`${m/60}h`);
+const fmtDate=k=>{const d=pk(k);return`${DN[d.getDay()]} ${d.getDate()} ${MN[d.getMonth()]}`};
+const daysTxt=ds=>{const s=[...ds].sort((a,b)=>((a-cfg.set.ws+7)%7)-((b-cfg.set.ws+7)%7));if(s.length===7)return'Every day';const we=cfg.set.we;if(s.length===5&&!s.some(x=>we.includes(x)))return'Weekdays';return s.map(x=>DN[x]).join(', ')};
+function occurs(r,k){const d=pk(k);return Array.isArray(r.days)&&r.days.includes(d.getDay())&&k>=(r.from||'0000')&&!(r.skip||[]).includes(k)}
+function eventsOn(k){
+  const out=[];
+  for(const e of DY(k).ev)out.push({...e,kind:'e',key:'e:'+e.id,date:k});
+  for(const r of cfg.rec)if(occurs(r,k))out.push({...r,kind:'r',key:'r:'+r.id,date:k});
+  return out.sort((a,b)=>(a.start??-1)-(b.start??-1)||String(a.title).localeCompare(b.title));
+}
+const weekStart=off=>{const t=today();const back=(t.getDay()-cfg.set.ws+7)%7;return addD(t,-back+off*7)};
+
+/* ---------- natural language parser ---------- */
+const DAYW={sun:0,sunday:0,mon:1,monday:1,tue:2,tues:2,tuesday:2,wed:3,weds:3,wednesday:3,thu:4,thur:4,thurs:4,thursday:4,fri:5,friday:5,sat:6,saturday:6};
+const DAYRX='(?:sunday|sun|monday|mon|tuesday|tues|tue|wednesday|weds|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat)';
+const MONRX='(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+const monIdx=s=>['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(s.slice(0,3));
+function parse(line){
+  let s=' '+line.trim().replace(/\s+/g,' ')+' ';const low=()=>s.toLowerCase();
+  const cut=(m)=>{s=s.slice(0,m.index)+' '+s.slice(m.index+m[0].length)};
+  let dur=null,start=null,date=null,days=null,m;
+  if((m=/\s(?:for\s+)?(\d{1,2})\s*h(?:ours?|rs?)?\s*(\d{1,2})\s*(?:m|min|mins|minutes)?(?=\s)/i.exec(s))){dur=(+m[1])*60+(+m[2]);cut(m)}
+  else if((m=/\s(?:for\s+)?(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)(?=\s)/i.exec(s))){dur=Math.round(parseFloat(m[1])*60);cut(m)}
+  else if((m=/\s(?:for\s+)?(\d{1,3})\s*(?:m|min|mins|minute|minutes)(?=\s)/i.exec(s))){dur=+m[1];cut(m)}
+  if((m=new RegExp(`\\s(?:every|each)\\s+((?:day|weekday|weekdays|weekend|weekends)|(?:${DAYRX}(?:\\s*(?:,|&|and|\\/)\\s*|\\s+)?)+)(?=\\s)`,'i').exec(s))){
+    const g=m[1].toLowerCase();
+    if(g==='day')days=[0,1,2,3,4,5,6];
+    else if(g.startsWith('weekend'))days=[...cfg.set.we];
+    else if(g.startsWith('weekday'))days=[0,1,2,3,4,5,6].filter(x=>!cfg.set.we.includes(x));
+    else days=[...new Set([...g.matchAll(new RegExp(DAYRX,'g'))].map(x=>DAYW[x[0]]))];
+    cut(m);
+  }else if((m=/\s(?:daily|every\s?day)(?=\s)/i.exec(s))){days=[0,1,2,3,4,5,6];cut(m)}
+  else if((m=/\s(?:on\s+)?weekdays(?=\s)/i.exec(s))){days=[0,1,2,3,4,5,6].filter(x=>!cfg.set.we.includes(x));cut(m)}
+  const t=today();
+  const fixYear=(mo,d)=>{let x=new Date(t.getFullYear(),mo,d);if(x<t)x=new Date(t.getFullYear()+1,mo,d);return x.getMonth()===mo?x:null};
+  if((m=new RegExp(`\\s(?:on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONRX}(?=\\s)`,'i').exec(s))){const x=fixYear(monIdx(m[2].toLowerCase()),+m[1]);if(x){date=x;cut(m)}}
+  else if((m=new RegExp(`\\s(?:on\\s+)?${MONRX}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?=\\s)`,'i').exec(s))){const x=fixYear(monIdx(m[1].toLowerCase()),+m[2]);if(x){date=x;cut(m)}}
+  else if((m=/\s(?:on\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/.exec(s))){const dd=+m[1],mo=+m[2]-1;if(mo>=0&&mo<12&&dd>=1&&dd<=31){let x;if(m[3]){let y=+m[3];if(y<100)y+=2000;x=new Date(y,mo,dd);if(x.getMonth()!==mo)x=null}else x=fixYear(mo,dd);if(x){date=x;cut(m)}}}
+  if((m=/\s(?:at\s+|@\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=[\s,.;])/i.exec(s))){let h=+m[1];const mm=+(m[2]||0);const pm=/^p/i.test(m[3]);if(h>=1&&h<=12&&mm<60){if(h===12)h=0;start=(h+(pm?12:0))*60+mm;cut(m)}}
+  else if((m=/\s(?:at\s+|@\s*)?([01]?\d|2[0-3]):([0-5]\d)(?=\s)/i.exec(s))){start=(+m[1])*60+(+m[2]);cut(m)}
+  else if((m=/\s(?:at\s+)?(noon|midday)(?=\s)/i.exec(s))){start=720;cut(m)}
+  else if((m=/\s(?:at|@)\s*(\d{1,2})(?=\s)/i.exec(s))){let h=+m[1];if(h>=1&&h<=12){if(h<=6)h+=12;start=h*60;cut(m)}else if(h>12&&h<24){start=h*60;cut(m)}}
+  if(!date&&!days){
+    if((m=/\s(today)(?=\s)/i.exec(s))){date=t;cut(m)}
+    else if((m=/\s(tonight)(?=\s)/i.exec(s))){date=t;if(start==null)start=1200;cut(m)}
+    else if((m=/\s(tomorrow|tmrw|tmr)(?=\s)/i.exec(s))){date=addD(t,1);cut(m)}
+    else if((m=/\sin\s+(\d{1,3})\s+days?(?=\s)/i.exec(s))){date=addD(t,+m[1]);cut(m)}
+    else if((m=new RegExp(`\\s(?:on\\s+|this\\s+|(next)\\s+)?(${DAYRX})(?=[\\s,.;])`,'i').exec(s))){const wd=DAYW[m[2].toLowerCase()];let diff=(wd-t.getDay()+7)%7;if(m[1]&&diff===0)diff=7;date=addD(t,diff);cut(m)}
+  }
+  let title=s.replace(/\s+/g,' ').trim().replace(/^[-–•*,.;:\s]+|[-–,;:\s]+$/g,'').replace(/\s+(at|on|for|by|this|next|from|every)$/i,'').replace(/^(at|on)\s+/i,'').trim();
+  if(!title)title=line.trim();
+  title=title.charAt(0).toUpperCase()+title.slice(1);
+  if(title.length>120)title=title.slice(0,120);
+  const defDur=/\b(call|walk|stretch|meditat)/i.test(title)?30:60;
+  if(days&&days.length)return{type:'rec',title,days,start,dur:dur||defDur};
+  if(date)return{type:'event',title,date:key(date),start,dur:dur||defDur};
+  if(start!=null)return{type:'event',title,date:key(t),start,dur:dur||defDur};
+  return{type:'list',title};
+}
+const parseTxt=p=>p.type==='list'?'To the list':p.type==='rec'?`${daysTxt(p.days)}${p.start!=null?' · '+fmtT(p.start):''}`:`${p.date===tK()?'Today':fmtDate(p.date)}${p.start!=null?' · '+fmtT(p.start):' · all day'}`;
+function commit(items){
+  const touched=new Set(['cfg']);
+  for(const p of items){if(p.type==='event')touched.add('d'+p.date)}
+  const snap=snapshot([...touched]);
+  let cfgCh=false;const dayCh=new Set();
+  for(const p of items){
+    if(p.type==='list'){cfg.list.push({id:uid(),t:p.title,d:0});cfgCh=true}
+    else if(p.type==='rec'){cfg.rec.push({id:uid(),title:p.title,days:p.days,start:p.start,dur:p.dur,from:tK(),skip:[]});cfgCh=true}
+    else{const d=days[p.date]||(days[p.date]=newDay());d.ev.push({id:uid(),title:p.title,start:p.start,dur:p.dur});dayCh.add(p.date)}
+  }
+  if(cfgCh){cfg.t=Date.now();dirty.add('cfg')}
+  for(const k of dayCh){days[k].t=Date.now();dirty.add('d'+k)}
+  saveLocal();setSync();schedule();renderAll();
+  return snap;
+}
+
+/* ---------- hero + brain dump
+/* ---------- event editor ---------- */
+let edit=null;
+const DUR=[15,30,45,60,75,90,120,150,180,240,300,360,480];
+const dlg=$('#evDlg');
+function openEditor(i){
+  edit=i;
+  $('#evH').textContent=i.isNew?'New event':i.kind==='r'?'Repeating event':'Edit event';
+  $('#evTitle').value=i.title||'';$('#evDate').value=i.date;
+  const allD=i.start==null&&!i.isNew;$('#evAll').checked=allD;
+  const st=i.start!=null?i.start:540;$('#evStart').value=`${pad(Math.floor(st/60))}:${pad(st%60)}`;
+  const dd=i.dur||60;const opts=DUR.includes(dd)?DUR:[...DUR,dd].sort((a,b)=>a-b);
+  $('#evDur').innerHTML=opts.map(m=>`<option value="${m}"${m===dd?' selected':''}>${fmtDur(m)}</option>`).join('');
+  const rep=i.kind==='r'?(i.days.length===7?'daily':'custom'):'none';$('#evRep').value=rep;
+  const sel=i.kind==='r'?i.days:[pk(i.date).getDay()];
+  const order=Array.from({length:7},(_,n)=>(cfg.set.ws+n)%7);
+  $('#evDays').innerHTML=order.map(n=>`<button type="button" data-n="${n}" class="${sel.includes(n)?'on':''}" aria-pressed="${sel.includes(n)}">${DN[n]}</button>`).join('');
+  $('#evDel').classList.toggle('hide',!!i.isNew);
+  $('#evDel').textContent=i.kind==='r'?'Delete all repeats':'Delete';
+  $('#evSkip').classList.toggle('hide',i.kind!=='r');
+  syncEd();
+  try{dlg.showModal()}catch(_){dlg.setAttribute('open','')}
+  if(i.isNew)setTimeout(()=>$('#evTitle').focus(),30);
+}
+function syncEd(){$('#evTimeRow').classList.toggle('hide',$('#evAll').checked);$('#evDur').disabled=$('#evAll').checked;$('#evDays').classList.toggle('hide',$('#evRep').value!=='custom')}
+$('#evAll').addEventListener('change',syncEd);$('#evRep').addEventListener('change',syncEd);
+$('#evDays').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;b.classList.toggle('on');b.setAttribute('aria-pressed',b.classList.contains('on'))});
+const closeDlg=d=>{try{d.close()}catch(_){d.removeAttribute('open')}};
+$('#evCancel').addEventListener('click',()=>closeDlg(dlg));
+$('#evForm').addEventListener('submit',e=>{
+  e.preventDefault();if(!edit)return;
+  const title=$('#evTitle').value.trim().slice(0,120);if(!title){$('#evTitle').focus();return}
+  const date=$('#evDate').value;if(!/^\d{4}-\d\d-\d\d$/.test(date)){$('#evDate').focus();return}
+  const all=$('#evAll').checked;let start=null;
+  if(!all){const v=$('#evStart').value;if(!/^\d\d:\d\d/.test(v)){$('#evStart').focus();return}start=(+v.slice(0,2))*60+(+v.slice(3,5))}
+  const dur=+$('#evDur').value||60,rep=$('#evRep').value;
+  let rdays=rep==='daily'?[0,1,2,3,4,5,6]:[...$('#evDays').querySelectorAll('.on')].map(b=>+b.dataset.n);
+  if(rep==='custom'&&!rdays.length)rdays=[pk(date).getDay()];
+  const i=edit,ids=new Set(['cfg','d'+date]);if(i.date)ids.add('d'+i.date);
+  const snap=snapshot([...ids]),now=Date.now();
+  const removeOld=()=>{if(i.isNew)return;if(i.kind==='e'){const d=days[i.date];if(d){d.ev=d.ev.filter(x=>x.id!==i.id);delete d.done[i.key];d.t=now;dirty.add('d'+i.date)}}else{cfg.rec=cfg.rec.filter(x=>x.id!==i.id);cfg.t=now;dirty.add('cfg')}};
+  if(rep==='none'){
+    if(i.kind==='e'&&!i.isNew&&i.date===date){const d=days[date];const ev=d&&d.ev.find(x=>x.id===i.id);if(ev){ev.title=title;ev.start=start;ev.dur=dur;d.t=now;dirty.add('d'+date)}}
+    else{const wasDone=!i.isNew&&i.kind==='e'&&days[i.date]&&days[i.date].done[i.key];removeOld();const d=days[date]||(days[date]=newDay());const nid=i.kind==='e'&&!i.isNew?i.id:uid();d.ev.push({id:nid,title,start,dur});if(wasDone)d.done['e:'+nid]=1;d.t=now;dirty.add('d'+date)}
+  }else{
+    if(i.kind==='r'&&!i.isNew){const r=cfg.rec.find(x=>x.id===i.id);if(r){r.title=title;r.start=start;r.dur=dur;r.days=rdays;delete r.s;if(date<r.from)r.from=date}cfg.t=now;dirty.add('cfg')}
+    else{removeOld();cfg.rec.push({id:uid(),title,days:rdays,start,dur,from:date,skip:[]});cfg.t=now;dirty.add('cfg')}
+  }
+  if(i.fromList){cfg.list=cfg.list.filter(x=>x.id!==i.fromList);cfg.t=now;dirty.add('cfg')}
+  closeDlg(dlg);saveLocal();setSync();schedule();renderAll();
+  toast(i.isNew?`Added: ${title}`:'Saved',snap);
+});
+$('#evDel').addEventListener('click',()=>{
+  const i=edit;if(!i||i.isNew)return;const snap=snapshot(['cfg','d'+i.date]);const now=Date.now();
+  if(i.kind==='e'){const d=days[i.date];if(d){d.ev=d.ev.filter(x=>x.id!==i.id);delete d.done[i.key];d.t=now;dirty.add('d'+i.date)}}
+  else{cfg.rec=cfg.rec.filter(x=>x.id!==i.id);cfg.t=now;dirty.add('cfg')}
+  closeDlg(dlg);saveLocal();setSync();schedule();renderAll();toast(`Deleted: ${i.title}`,snap);
+});
+$('#evSkip').addEventListener('click',()=>{
+  const i=edit;if(!i||i.kind!=='r')return;const snap=snapshot(['cfg']);
+  mutCfg(c=>{const r=c.rec.find(x=>x.id===i.id);if(r&&!r.skip.includes(i.date))r.skip.push(i.date)});
+  closeDlg(dlg);renderAll();toast(`Skipped ${i.title} on ${fmtDate(i.date)}`,snap);
+});
+
+/* ---------- text dialog ---------- */
+let txtCb=null;const tdlg=$('#txtDlg');
+function askText(h,l,v,cb){$('#txtH').textContent=h;$('#txtL').textContent=l;$('#txtIn').value=v||'';txtCb=cb;try{tdlg.showModal()}catch(_){tdlg.setAttribute('open','')}setTimeout(()=>$('#txtIn').select(),30)}
+$('#txtForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#txtIn').value.trim().slice(0,120);if(!v)return;closeDlg(tdlg);const cb=txtCb;txtCb=null;if(cb)cb(v)});
+$('#txtCancel').addEventListener('click',()=>{txtCb=null;closeDlg(tdlg)});
+
+/* ---------- week in numbers
+function moveInst(i,nk,ns,nd){
+  const ids=new Set(['d'+i.date,'d'+nk]);if(i.kind==='r')ids.add('cfg');
+  const snap=snapshot([...ids]);const now=Date.now();
+  if(i.kind==='e'){
+    const from=days[i.date]||(days[i.date]=newDay());const ev=from.ev.find(x=>x.id===i.id);if(!ev){renderAll();return}
+    const wasDone=from.done[i.key];
+    if(nk===i.date){ev.start=ns;ev.dur=nd}
+    else{from.ev=from.ev.filter(x=>x.id!==i.id);delete from.done[i.key];const to=days[nk]||(days[nk]=newDay());to.ev.push({...ev,start:ns,dur:nd});if(wasDone)to.done[i.key]=1;to.t=now;dirty.add('d'+nk)}
+    from.t=now;dirty.add('d'+i.date);
+    toast(`Moved to ${fmtDate(nk)}, ${fmtT(ns)}`,snap);
+  }else{
+    const r=cfg.rec.find(x=>x.id===i.id);if(!r){renderAll();return}
+    if(!r.skip.includes(i.date))r.skip.push(i.date);cfg.t=now;dirty.add('cfg');
+    const from=days[i.date];const wasDone=from&&from.done[i.key];
+    if(from&&wasDone){delete from.done[i.key];from.t=now;dirty.add('d'+i.date)}
+    const to=days[nk]||(days[nk]=newDay());const nid=uid();to.ev.push({id:nid,title:r.title,start:ns,dur:nd});if(wasDone)to.done['e:'+nid]=1;to.t=now;dirty.add('d'+nk);
+    toast(`Moved this one only. "${r.title}" still repeats.`,snap);
+  }
+  saveLocal();setSync();schedule();renderAll();
+}
+$('#cal').addEventListener('click'
+/* ---------- settings ---------- */
+const sdlg=$('#setDlg');
+function openSettings(){
+  const S=cfg.set;$('#sWater').value=S.water;$('#sProt').value=S.protein;$('#sTrain').value=S.train;$('#sClock').value=String(S.clock);$('#sWs').value=String(S.ws);$('#sWe').value=S.we.join(',');$('#sJson').value='';
+  $('#sInfo').textContent=mode==='local'?'Your data is saved in this browser only.':'Your data is saved to your Claude account, private to you, and syncs across devices.';
+  try{sdlg.showModal()}catch(_){sdlg.setAttribute('open','')}
+}
+$('#setBtn').addEventListener('click',openSettings);
+$('#sCancel').addEventListener('click',()=>closeDlg(sdlg));
+$('#setForm').addEventListener('submit',e=>{
+  e.preventDefault();const snap=snapshot(['cfg']);
+  mutCfg(c=>{const n=(v,a,b,d)=>{v=Math.round(+v);return Number.isFinite(v)?clamp(v,a,b):d};c.set.water=n($('#sWater').value,1,20,8);c.set.protein=n($('#sProt').value,10,500,180);c.set.train=n($('#sTrain').value,1,14,5);c.set.clock=+$('#sClock').value===24?24:12;c.set.ws=[6,0,1].includes(+$('#sWs').value)?+$('#sWs').value:6;c.set.we=$('#sWe').value==='6,0'?[6,0]:[5,6]});
+  closeDlg(sdlg);renderAll();toast('Settings saved',snap);
+});
+$('#sCopy').addEventListener('click',async()=>{const txt=JSON.stringify({v:1,cfg,days});try{await navigator.clipboard.writeText(txt);$('#sInfo').textContent='Backup copied. Paste it somewhere safe.'}catch(_){$('#sJson').value=txt;$('#sJson').select();$('#sInfo').textContent='Copy the text in the box above.'}});
+$('#sLoad').addEventListener('click',()=>{
+  let j;try{j=JSON.parse($('#sJson').value)}catch(_){$('#sInfo').textContent="That doesn't look like a backup.";return}
+  if(!j||!j.cfg||typeof j.days!=='object'){$('#sInfo').textContent="That doesn't look like a backup.";return}
+  const ids=['cfg',...Object.keys(j.days).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).map(k=>'d'+k)];const snap=snapshot(ids);const now=Date.now();
+  cfg=fixCfg({...j.cfg,t:now});dirty.add('cfg');
+  for(const k in j.days)if(/^\d{4}-\d\d-\d\d$/.test(k)){days[k]=fixDay({...j.days[k],t:now});dirty.add('d'+k)}
+  saveLocal();setSync();schedule();closeDlg(sdlg);renderAll();toast('Backup restored',snap);
+});
+
+/* ---------- render all + boot

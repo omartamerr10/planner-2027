@@ -82,13 +82,15 @@ WHOOP calls the server when a sleep, recovery or workout is ready. The server al
 
 | File | What it does |
 | --- | --- |
-| `index.html`, `app.js` | the planner |
+| `index.html`, `app.js`, `foods.json` | the planner. Built, so do not edit them by hand |
+| `src/` | the source. `python3 src/build.py` rebuilds the site, and `src/out.html` for the copy inside Claude |
+| `src/tests/` | browser and server checks. Their paths point at the machine they were written on |
 | `site.js` | connection, alerts sheet and sample data for the website |
 | `sw.js` | offline and showing notifications |
 | `server/index.js` | sign-in, sync, WHOOP, the clock |
 | `server/reminders.js` | what to say and when |
 | `server/whoop.js`, `server/push.js` | WHOOP records, web push |
-| `server/food.js`, `foods.json` | packaged products, and the USDA table (release 28, public domain) |
+| `server/food.js`, `src/build_foods.py` | packaged products, and the USDA table (release 28, public domain) |
 | `zx/` | barcode reader, [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), MIT |
 | `wrangler.jsonc` | tells Cloudflare how to run it |
 

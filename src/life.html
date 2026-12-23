@@ -1,0 +1,30 @@
+<section class="view" id="v-life" aria-label="Life"><div class="wrap vtop">
+<style>
+.lf{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.lf>*{grid-column:span 6}.lf .c7{grid-column:span 7}.lf .c5{grid-column:span 5}.lf .c4{grid-column:span 4}.lf .c8{grid-column:span 8}
+.flw{height:590px;padding:0!important}.flw canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:pan-y}
+.arh{display:flex;align-items:center;gap:14px;margin-bottom:6px}.arh i{width:46px;height:46px;border-radius:16px;background:radial-gradient(circle at 32% 26%,#fff,var(--c) 58%);box-shadow:0 8px 22px -8px var(--c),inset 0 1px 0 rgba(255,255,255,.8);flex:none}.arh h3{font:500 27px/1.1 var(--big);letter-spacing:-.045em}.arw{margin:0 0 14px;color:var(--mute)}
+.lgc{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.lgc button{min-height:46px;padding:0 15px;border:0;border-radius:16px;background:var(--sheen),rgba(255,255,255,.06);box-shadow:var(--edge);font-weight:600;font-size:15px;transition:transform .2s cubic-bezier(.3,1.7,.5,1),background .25s}.lgc button:active{transform:scale(.93)}.lgc button.on{background:var(--c);color:#10131f}
+.wk7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px 6px;margin:4px 0 16px}.wk7 div{display:grid;justify-items:center;gap:6px;font-size:13px;color:var(--mute)}.wk7 i{width:100%;height:12px;border-radius:8px;background:rgba(255,255,255,.12)}.wk7 i.on{background:var(--c);box-shadow:0 0 14px -2px var(--c)}
+.idea{padding:16px;border-radius:20px;background:rgba(255,255,255,.07);box-shadow:var(--edge)}.idea p{margin:4px 0 12px;font-size:18px;line-height:1.35;font-weight:600}
+.cand{height:420px;padding:0!important}.cand canvas{position:absolute;inset:0;width:100%;height:100%}.cand .lay .num{font-size:50px}.fopt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wry{height:420px;padding:0!important}.wry canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}.wry textarea{flex:1;resize:none;background:transparent;border:0;padding:6px 0;font:500 clamp(20px,2.1vw,26px)/1.4 var(--body);pointer-events:auto}.wry textarea:focus{outline:0}.wry textarea::placeholder{transition:opacity .8s}.wry textarea.off::placeholder{opacity:0}
+.orbt{height:520px;padding:0!important}.orbt canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:pan-y}.orbt .lay{justify-content:space-between}.pch{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-22px;padding-inline:22px}.pch button{flex:none;min-height:42px;border:0;border-radius:14px;padding:0 13px;background:rgba(10,13,30,.55);box-shadow:var(--edge);font-weight:600;font-size:14px}.pch button.on{background:var(--ink);color:#12141f}
+.pcard{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}.pcard>div{flex:1 1 170px;text-shadow:0 1px 10px rgba(4,7,20,.8)}.pcard b{display:block;font:500 21px/1.2 var(--big);letter-spacing:-.04em}
+.pf{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}.shelf{display:block;width:100%;height:230px;overflow:visible}.shelf g{cursor:pointer}
+.one{margin-top:16px;display:flex;align-items:center;gap:14px;padding:16px 18px!important}.one .tick{margin:-6px 0}.one .bd{flex:1}.one span{font-size:14px;color:var(--mute);display:block}.one b{font-weight:600;font-size:18px;line-height:1.3}.one.dn b{text-decoration:line-through;color:var(--dim)}.one form{display:flex;gap:8px;flex:1}
+.rfl{display:grid;gap:12px}.rfl label{display:grid;gap:6px;font-weight:600;font-size:15px}.care{margin-bottom:16px;border-left:0}
+@media(max-width:900px){.lf>*,.lf .c7,.lf .c5,.lf .c4,.lf .c8{grid-column:1/-1}.flw{height:min(118vw,560px)}.orbt{height:480px}.wry{height:340px}.pf{grid-template-columns:minmax(0,1fr) auto}.pf .in:first-of-type{grid-column:1/-1}}
+</style>
+<div class="sect first"><div><h2>Your whole life</h2><p id="lfSay"></p></div></div>
+<div class="panel care hide" id="care"></div>
+<div class="lf">
+  <div class="panel flw c7"><canvas id="cFlow" role="img" aria-label="Eight areas of life as petals. Longer means more care in the last seven days."></canvas></div>
+  <div class="panel c5" id="area"></div>
+  <div class="panel cand"><canvas id="cCand" aria-hidden="true"></canvas><div class="lay"><div class="ph"><h3>Focus</h3><span class="sub" id="foW"></span></div><div class="num" id="foT"></div><div class="sub" id="foS" style="margin-top:8px;max-width:26ch;color:var(--ink)"></div><div class="fill"></div><div id="foB"></div></div></div>
+  <div class="panel wry"><canvas id="cWry" aria-hidden="true"></canvas><div class="lay"><div class="ph"><h3>Put it down</h3><span class="sub" id="wrN"></span></div><label for="wrI" class="vh">What is on your mind</label><textarea id="wrI" maxlength="220" placeholder="What keeps circling in your head? It is never saved."></textarea><div class="row" style="flex-wrap:wrap"><button class="btn" id="wrDo">I can do something</button><button class="btn pri" id="wrGo">Let it go</button></div></div></div>
+  <div class="panel orbt c7"><canvas id="cPpl" role="img" aria-label="Your people. The closer, the more recently you talked."></canvas><div class="lay"><div><div class="ph"><h3>Your people</h3><button class="btn sm" id="ppA">Add someone</button></div><div class="pch" id="ppL"></div></div><div id="ppC"></div></div></div>
+  <div class="panel c5"><div class="ph"><h3>Close the day</h3><span class="sub">two minutes, before bed</span></div><div id="rfl"></div></div>
+  <div class="panel"><div class="ph"><h3>The shelf</h3><button class="btn sm" id="bkA">Add a book</button></div><svg class="shelf" id="shelf" role="group" aria-label="Books"></svg><div id="bkC" style="margin-top:14px"></div></div>
+  <div class="panel"><div class="ph"><h3>What lifts your mood</h3><span class="sub" id="lmN"></span></div><div class="mv" id="lm"></div></div>
+</div>
+</div></section>
